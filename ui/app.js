@@ -13,12 +13,23 @@ async function detect() {
   $('engine').innerHTML = o.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
 }
 
+// models: built-in (embedded) + external (<exe>/models). Rashi first-class.
+const BUILTIN = [['heb4', 'מרובע'], ['DictaRashi', 'רש״י · Dicta'], ['heb_rashi7', 'רש״י · Boro']];
+let external = new Set();
+async function loadModels() {
+  let ext = []; try { if (invoke) ext = await invoke('list_models'); } catch {}
+  external = new Set(ext);
+  const opts = [...BUILTIN, ...ext.filter(e => !BUILTIN.some(b => b[0] === e)).map(e => [e, e])];
+  $('script').innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}${external.has(v) ? ' ·ext' : ''}</option>`).join('');
+}
+
 let wasmWorker, wasmLang;
 async function wasmOcr(canvas, lang, onProg) {
   if (!wasmWorker || wasmLang !== lang) {
     if (wasmWorker) await wasmWorker.terminate();
     wasmWorker = await Tesseract.createWorker(lang, 1, {
-      workerPath: 'vendor/worker.min.js', corePath: 'vendor/', langPath: 'tessdata', gzip: false,
+      workerPath: 'vendor/worker.min.js', corePath: 'vendor/', gzip: false, cacheMethod: 'none',
+      langPath: external.has(lang) ? 'http://models.localhost' : 'tessdata',
       logger: m => m.status === 'recognizing text' && onProg?.(m.progress),
     });
     await wasmWorker.setParameters({ preserve_interword_spaces: '1' });
@@ -96,7 +107,7 @@ async function run() {
       status(`עמוד ${pages.indexOf(p) + 1} (${++n}/${todo.length})`);
       const prog = f => { $('prog').hidden = false; $('prog').firstChild.style.width = Math.round(((n - 1 + f) / todo.length) * 100) + '%'; };
       let t = engine === 'wasm' ? await wasmOcr(p.canvas, lang, prog)
-            : await cliOcr(engine, p.canvas, engine === 'tesseract' ? (lang === 'heb4' ? 'heb' : lang) : lang);
+            : await cliOcr(engine, p.canvas, lang);
       p.text = fixSofit(t.trim()); prog(1); $('text').value = fullText(); render();
     }
     status(`הושלם ב-${((performance.now() - t0) / 1000).toFixed(1)} שנ׳`);
@@ -122,4 +133,4 @@ addEventListener('keydown', e => { if (e.ctrlKey && e.key === 'Enter') run(); })
 ['dragover', 'dragenter'].forEach(ev => addEventListener(ev, e => { e.preventDefault(); $('view').classList.add('drag'); }));
 ['dragleave', 'drop'].forEach(ev => addEventListener(ev, e => { e.preventDefault(); $('view').classList.remove('drag'); }));
 addEventListener('drop', e => addFiles([...e.dataTransfer.files]));
-detect();
+detect(); loadModels();

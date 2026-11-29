@@ -47,6 +47,19 @@ fn detect_engines() -> Value {
     })
 }
 
+// External models: any *.traineddata dropped into <exe dir>/models appears in the model list.
+#[tauri::command]
+fn list_models() -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(exe_dir().join("models"))
+        .map(|rd| rd.flatten().filter_map(|e| {
+            let p = e.path();
+            if p.extension().map_or(false, |x| x == "traineddata") { p.file_stem().map(|s| s.to_string_lossy().to_string()) } else { None }
+        }).collect())
+        .unwrap_or_default();
+    v.sort();
+    v
+}
+
 fn hide(cmd: &mut Command) {
     #[cfg(windows)]
     {
@@ -78,7 +91,7 @@ async fn ocr_cli(request: tauri::ipc::Request<'_>) -> Result<String, String> {
                     let exe = find_tesseract().ok_or("tesseract לא נמצא")?;
                     let mut c = Command::new(exe);
                     c.arg(&img).arg("stdout").args(["-l", &lang, "--psm", "3"]);
-                    let td = exe_dir().join("tessdata");
+                    let td = exe_dir().join("models");
                     if td.is_dir() { c.arg("--tessdata-dir").arg(td); }
                     hide(&mut c);
                     let o = c.output().map_err(|e| e.to_string())?;
@@ -107,7 +120,18 @@ async fn ocr_cli(request: tauri::ipc::Request<'_>) -> Result<String, String> {
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![detect_engines, ocr_cli])
+        // models://  ->  <exe dir>/models  (lets the built-in WASM engine use external models)
+        .register_uri_scheme_protocol("models", |_ctx, req| {
+            let name = req.uri().path().trim_start_matches('/').to_string();
+            let ok = !name.is_empty() && name.ends_with(".traineddata") && !name.contains(['/', '\\']) && !name.contains("..");
+            let body = if ok { std::fs::read(exe_dir().join("models").join(&name)).ok() } else { None };
+            let mut b = tauri::http::Response::builder().header("Access-Control-Allow-Origin", "*");
+            match body {
+                Some(d) => b.status(200).header("Content-Type", "application/octet-stream").body(d).unwrap(),
+                None => { b = b.status(404); b.body(Vec::new()).unwrap() }
+            }
+        })
+        .invoke_handler(tauri::generate_handler![detect_engines, list_models, ocr_cli])
         .run(tauri::generate_context!())
         .expect("failed to start");
 }
