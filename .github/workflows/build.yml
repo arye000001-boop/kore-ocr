@@ -13,15 +13,12 @@ jobs:
         working-directory: src-tauri
       - name: Package
         shell: bash
-        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           mkdir -p dist/KoreOCR
           cp src-tauri/target/release/kore-ocr.exe dist/KoreOCR/
           cp -r models dist/KoreOCR/models
           mkdir -p dist/KoreOCR/licenses && cp licenses/* dist/KoreOCR/licenses/
-          if gh release download engines-v1 -p engines.zip -D dist; then
-            unzip -q dist/engines.zip -d dist/KoreOCR/engines && rm dist/engines.zip
-          else echo "no engines release, skipping"; fi
+          [ -d engines ] && cp -r engines dist/KoreOCR/engines || true
       - uses: actions/upload-artifact@v4
         with: { name: KoreOCR-portable, path: dist/KoreOCR, compression-level: 6 }
       - uses: actions/upload-artifact@v4

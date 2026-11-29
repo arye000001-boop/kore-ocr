@@ -16,7 +16,7 @@ Actions ← הריצה האחרונה ← Artifacts:
 | Tesseract מהיר | `engines/tesseract/tesseract.exe` | מהיר פי כמה מהמובנה |
 | Windows OCR | `engines/winocr/backend/ocr_backend.exe` | המהיר והמדויק; או משתנה סביבה `KORE_WINOCR` |
 
-`engines/` נמצא ב-Release בשם `engines-v1` (קובץ `engines.zip`), וה-CI מצרף אותו אוטומטית לחבילה.
+תיקיית `engines/` נמצאת במאגר, וה-CI מצרף אותה אוטומטית לחבילה.
 
 ## מודלים
 מובנים: `heb4` (מרובע), `DictaRashi`, `heb_rashi7` (רש״י).
