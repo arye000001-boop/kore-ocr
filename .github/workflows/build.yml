@@ -1,0 +1,14 @@
+name: build
+on: { push: { branches: [main] }, workflow_dispatch: {} }
+jobs:
+  win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - run: cargo build --release --features custom-protocol
+        working-directory: src-tauri
+      - uses: actions/upload-artifact@v4
+        with: { name: kore-ocr-win-x64, path: src-tauri/target/release/kore-ocr.exe }

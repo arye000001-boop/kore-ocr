@@ -1,0 +1,32 @@
+@font-face{font-family:"David Libre";src:url(vendor/DavidLibre-Regular.ttf)}
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1b2230;--mut:#6b7385;--line:#e3e0d8;--brand:#162d4c;--acc:#b8862b}
+@media(prefers-color-scheme:dark){:root{--bg:#14171d;--card:#1c2028;--ink:#e8eaf0;--mut:#8b93a5;--line:#2a2f3a;--brand:#7aa2e3;--acc:#e0b050}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+body{display:flex;flex-direction:column}
+.bar{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line)}
+.grow{flex:1}.sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+.btn,select{font:inherit;height:34px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+select{padding:0 8px}
+.btn:hover,select:hover{border-color:var(--brand)}
+.btn.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+@media(prefers-color-scheme:dark){.btn.primary{color:#10141b}}
+.btn.accent{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
+.btn:disabled{opacity:.5;cursor:default}
+.status{color:var(--mut);font-size:13px}
+main{flex:1;display:grid;grid-template-columns:92px 1fr 1fr;min-height:0}
+#thumbs{overflow:auto;padding:8px;border-inline-end:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+#thumbs .t{position:relative;border:2px solid transparent;border-radius:6px;overflow:hidden;cursor:pointer;background:var(--card)}
+#thumbs .t.on{border-color:var(--brand)}
+#thumbs .t img{display:block;width:100%}
+#thumbs .t b{position:absolute;top:2px;inset-inline-start:2px;font-size:11px;background:var(--brand);color:#fff;border-radius:4px;padding:0 5px}
+#thumbs .t.done b{background:#1f6f43}
+#view{overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:14px;border-inline-end:1px solid var(--line)}
+#view.drag{outline:2px dashed var(--brand);outline-offset:-8px}
+#pageImg{max-width:100%;box-shadow:0 2px 12px #0002;background:#fff}
+#empty{margin:auto;text-align:center;color:var(--mut);font-size:17px}
+#out{position:relative;display:flex;min-height:0}
+#text{flex:1;border:0;resize:none;padding:16px 20px;background:var(--card);color:var(--ink);font:19px/1.8 "David Libre","David","Frank Ruehl CLM",serif;direction:rtl;outline:none}
+#prog{position:absolute;top:0;inset-inline:0;height:3px;background:var(--line)}
+#prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .15s}
+@media(max-width:900px){main{grid-template-columns:70px 1fr}#view{display:none}}

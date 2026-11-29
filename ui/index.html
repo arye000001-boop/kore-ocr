@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kore OCR</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <button id="open" class="btn primary">הוסף קבצים</button>
+  <button id="paste" class="btn" title="Ctrl+V">הדבק</button>
+  <span class="sep"></span>
+  <select id="engine" title="מנוע"></select>
+  <select id="script" title="כתב">
+    <option value="heb4">מרובע</option>
+    <option value="heb_rashi7">רש״י</option>
+  </select>
+  <button id="run" class="btn accent" title="Ctrl+Enter">זהה טקסט</button>
+  <span class="grow"></span>
+  <span id="status" class="status"></span>
+  <button id="copy" class="btn">העתק</button>
+  <button id="save" class="btn">שמור TXT</button>
+</header>
+<main>
+  <aside id="thumbs"></aside>
+  <section id="view"><div id="empty">גרור לכאן תמונות או PDF<br><small>או הדבק מהלוח</small></div><img id="pageImg" hidden alt=""></section>
+  <section id="out"><textarea id="text" spellcheck="false" placeholder="הטקסט יופיע כאן"></textarea><div id="prog" hidden><i></i></div></section>
+</main>
+<input id="file" type="file" multiple accept="image/*,application/pdf,.pdf" hidden>
+<script src="vendor/tesseract.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
