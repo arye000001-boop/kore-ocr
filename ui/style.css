@@ -24,7 +24,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 .tab{position:relative;display:flex;align-items:center;gap:6px;height:36px;max-width:140px;min-width:60px;padding:0 10px;border-radius:var(--r) var(--r) 0 0;color:var(--onSurfaceVariant);cursor:default;flex:0 1 140px}
 .tab:hover{background:var(--hover)}
 .tab.on{background:var(--reader);color:var(--onSurface)}
-.tab span.n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.tab span.n{unicode-bidi:plaintext;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 .tab .x{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;opacity:0}
 .tab:hover .x,.tab.on .x{opacity:.8} .tab .x:hover{background:var(--press);opacity:1}
 .tab .x svg{width:12px;height:12px}
@@ -59,7 +59,7 @@ main{flex:1;min-width:0;background:var(--gutter);border-radius:var(--r) 0 0 0;ov
 .btn.text:hover{background:var(--hover)}
 .btn:disabled{opacity:.45;pointer-events:none}
 .btn svg{width:18px;height:18px}
-select{height:34px;padding:0 var(--s3);border:1px solid var(--outlineVariant);border-radius:var(--r);background:var(--reader);color:var(--onSurface);font:inherit}
+select{appearance:none;-webkit-appearance:none;height:34px;padding:0 var(--s3) 0 28px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:left 9px center;cursor:pointer;border:1px solid var(--outlineVariant);border-radius:var(--r);background-color:var(--reader);color:var(--onSurface);font:inherit}
 select:hover{border-color:var(--primary)} select:disabled{opacity:.5}
 
 #viewWrap{flex:1;display:flex;min-height:0}

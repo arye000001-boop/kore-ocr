@@ -129,7 +129,7 @@ async function addFiles(files, name) {
 
 // ---------- rendering
 function renderTabs() {
-  $('#tabs').innerHTML = docs.map((d, i) => `<div class="tab${i === cur ? ' on' : ''}" data-i="${i}" role="tab" title="${d.name.replace(/"/g, '&quot;')}"><span class="n"></span><span class="x" data-x="${i}">${icon('close')}</span></div>`).join('');
+  $('#tabs').innerHTML = docs.map((d, i) => `<div class="tab${i === cur ? ' on' : ''}" data-i="${i}" role="tab" title="${d.name.replace(/"/g, '&quot;')}"><span class="n" dir="auto"></span><span class="x" data-x="${i}">${icon('close')}</span></div>`).join('');
   [...$('#tabs').children].forEach((t, i) => t.querySelector('.n').textContent = docs[i].name);
 }
 function renderThumbs() {
