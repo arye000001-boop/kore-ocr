@@ -1,6 +1,8 @@
 name: build
-on: { push: { branches: [main] }, workflow_dispatch: {} }
-permissions: { contents: read }
+on:
+  push: { branches: [main], tags: ['v*'] }
+  workflow_dispatch: {}
+permissions: { contents: write }
 jobs:
   win:
     runs-on: windows-latest
@@ -14,12 +16,42 @@ jobs:
       - name: Package
         shell: bash
         run: |
-          mkdir -p dist/KoreOCR
+          mkdir -p dist/KoreOCR/licenses
           cp src-tauri/target/release/kore-ocr.exe dist/KoreOCR/
           cp -r models dist/KoreOCR/models
-          mkdir -p dist/KoreOCR/licenses && cp licenses/* dist/KoreOCR/licenses/
+          cp licenses/* dist/KoreOCR/licenses/
           [ -d engines ] && cp -r engines dist/KoreOCR/engines || true
+      # Real run of the bundled engines on a generated Hebrew image (results appear as annotations)
+      - name: Selftest engines
+        shell: bash
+        continue-on-error: true
+        run: |
+          pip install -q pillow
+          python - <<'PY'
+          from PIL import Image, ImageDraw, ImageFont
+          t = "שלום עולם זהו מבחן של זיהוי טקסט בעברית"
+          im = Image.new("RGB", (1400, 220), "white"); d = ImageDraw.Draw(im)
+          for f in ("david.ttf", "arial.ttf"):
+              try: ft = ImageFont.truetype("C:/Windows/Fonts/" + f, 70); break
+              except Exception: pass
+          d.text((60, 60), t[::-1], font=ft, fill="black"); im.save("test.png")
+          PY
+          cd dist/KoreOCR
+          note() { echo "::notice title=$1::$(echo "$2" | tr '\r\n' '  ' | cut -c1-400)"; }
+          T=$(./engines/tesseract/tesseract.exe ../../test.png stdout -l heb4 --tessdata-dir models 2>&1 || true); note tesseract "$T"
+          T=$(./engines/tesseract/tesseract.exe ../../test.png stdout -l DictaRashi --tessdata-dir models 2>&1 || true); note tesseract-dicta "$T"
+          ./engines/winocr/backend/ocr_backend.exe --input ../../test.png --text-output ../../w.txt --engine windows > ../../w.log 2>&1 || true
+          note winocr "$(cat ../../w.txt 2>/dev/null) || LOG: $(tail -c 300 ../../w.log)"
       - uses: actions/upload-artifact@v4
         with: { name: KoreOCR-portable, path: dist/KoreOCR, compression-level: 6 }
       - uses: actions/upload-artifact@v4
         with: { name: kore-ocr-exe-only, path: src-tauri/target/release/kore-ocr.exe }
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          V=${GITHUB_REF_NAME#v}
+          (cd dist && 7z a -tzip -mx=5 -bso0 "KoreOCR-$V-win-x64.zip" KoreOCR)
+          cp src-tauri/target/release/kore-ocr.exe "kore-ocr-$V.exe"
+          gh release create "$GITHUB_REF_NAME" "dist/KoreOCR-$V-win-x64.zip" "kore-ocr-$V.exe" --title "$V" --notes "Kore OCR $V — portable package (exe + models + engines), plus the standalone exe."
