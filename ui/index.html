@@ -7,86 +7,112 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header id="tabbar">
-  <div id="tabs" role="tablist"></div>
-  <button id="newTab" class="icon-btn" title="הוספת קבצים (Ctrl+O)" data-i="add"></button>
+<header id="titlebar" data-tauri-drag-region>
+  <div id="tabs" role="tablist" aria-label="מסמכים פתוחים"></div>
+  <button id="newTab" class="icon-btn" title="פתיחת קבצים (Ctrl+O)" aria-label="פתיחת קבצים" data-i="add"></button>
+  <span class="grow" data-tauri-drag-region></span>
+  <div id="winctl" hidden>
+    <button class="wbtn" id="wMin" title="מזעור" aria-label="מזעור" data-i="wmin"></button>
+    <button class="wbtn" id="wMax" title="הגדלה" aria-label="הגדלה או שחזור" data-i="wmax"></button>
+    <button class="wbtn close" id="wClose" title="סגירה" aria-label="סגירת התוכנה" data-i="wclose"></button>
+  </div>
 </header>
 <div id="shell">
-  <nav id="rail">
-    <button class="rail-item on" data-screen="ocr"><span class="pill" data-i="scan"></span><span class="lbl">זיהוי</span></button>
-    <button class="rail-item" data-screen="settings"><span class="pill" data-i="gear"></span><span class="lbl">הגדרות</span></button>
+  <nav id="rail" aria-label="ניווט ראשי">
+    <button class="rail-item on" data-screen="ocr" title="זיהוי טקסט (Ctrl+R)"><span class="pill" data-i="scan"></span><span class="lbl">זיהוי</span></button>
+    <button class="rail-item" data-screen="settings" title="הגדרות (Ctrl+,)"><span class="pill" data-i="gear"></span><span class="lbl">הגדרות</span></button>
   </nav>
   <main>
-    <section id="ocr" class="screen on">
-      <div id="panes">
-        <div id="pageCard" class="card">
-          <div class="bar">
-            <button class="icon-btn" id="prev" data-i="chevR" title="עמוד קודם"></button>
-            <span id="pageNo" class="muted" dir="ltr">–</span>
-            <button class="icon-btn" id="next" data-i="chevL" title="עמוד הבא"></button>
-            <span class="grow"></span>
-            <button class="icon-btn" id="zoomOut" data-i="zoomOut" title="הקטנה"></button>
-            <button class="icon-btn" id="zoomIn" data-i="zoomIn" title="הגדלה"></button>
-          </div>
-          <div id="viewWrap">
-            <div id="thumbs"></div>
-            <div id="view">
-              <div id="empty">
-                <div class="big" data-i="scan"></div>
-                <h2>גרור לכאן תמונות או PDF</h2>
-                <p class="muted">או הדבק מהלוח (Ctrl+V)</p>
-                <div class="row"><button class="btn filled" id="pick">בחירת קבצים</button><button class="btn tonal" id="paste">הדבקה</button></div>
-              </div>
-              <img id="pageImg" hidden alt="">
-            </div>
+    <section id="ocr" class="screen on" aria-label="זיהוי טקסט">
+      <aside id="side" class="card" aria-label="עמודים">
+        <div class="side-head"><span class="chip on">דפים</span><span class="grow"></span><button class="icon-btn" id="sideClose" title="הסתרת הלוח (Ctrl+Shift+L)" aria-label="הסתרת לוח העמודים" data-i="close"></button></div>
+        <div id="thumbs" role="list" tabindex="-1"></div>
+      </aside>
+      <div id="viewer" class="card" aria-label="מסמך">
+        <div class="bar" role="toolbar" aria-label="כלי תצוגה">
+          <button class="icon-btn" id="sideOpen" title="הצגת לוח העמודים (Ctrl+Shift+L)" aria-label="הצגת לוח העמודים" data-i="panel"></button>
+          <span class="pageno"><label for="pageIn" class="muted">עמוד</label><input id="pageIn" type="number" min="1" value="1" aria-label="מספר עמוד"><span class="muted" dir="ltr">/ <span id="pageTotal">0</span></span></span>
+          <span class="grow"></span>
+          <button class="btn text" id="add2" data-i="add">הוספת קבצים</button>
+        </div>
+        <div id="scroller" tabindex="0" aria-label="עמודי המסמך — גלול כדי לעבור בין עמודים">
+          <div id="pages"></div>
+          <div id="empty">
+            <div class="big" data-i="scan"></div>
+            <h2>גרור לכאן תמונות או PDF</h2>
+            <p class="muted">כל העמודים יופיעו ברצף, ואפשר לזהות את כולם בלחיצה אחת</p>
+            <div class="row"><button class="btn filled" id="pick">בחירת קבצים</button><button class="btn tonal" id="paste">הדבקה מהלוח</button></div>
           </div>
         </div>
-        <div id="textCard" class="card">
-          <div class="bar">
-            <select id="engine" title="מנוע"></select>
-            <select id="model" title="מודל"></select>
-            <span class="grow"></span>
-            <button class="btn tonal" id="runPage">עמוד זה</button>
-            <button class="btn filled" id="runAll" title="Ctrl+Enter"><span data-i="play"></span>זהה הכל</button>
-          </div>
-          <div id="prog"><i></i></div>
-          <textarea id="text" spellcheck="false" placeholder="הטקסט שזוהה יופיע כאן"></textarea>
-          <div class="bar foot">
-            <button class="icon-btn" id="fontMinus" title="הקטנת גופן">א−</button>
-            <button class="icon-btn" id="fontPlus" title="הגדלת גופן">א+</button>
-            <span class="grow"></span>
-            <button class="btn text" id="save"><span data-i="save"></span>שמירה</button>
-            <button class="btn tonal" id="copy"><span data-i="copy"></span>העתקה</button>
-          </div>
+        <div id="zoombar" class="float" role="group" aria-label="הגדלה">
+          <button class="btn text" id="zReset" title="איפוס הגדלה (Ctrl+0)">אפס</button><i></i>
+          <button class="icon-btn" id="zIn" title="הגדל את התצוגה (Ctrl+=)" aria-label="הגדל את התצוגה" data-i="add"></button><i></i>
+          <button class="icon-btn" id="zOut" title="הקטן את התצוגה (Ctrl+-)" aria-label="הקטן את התצוגה" data-i="minus"></button>
+          <span id="zPct" aria-live="off">100%</span>
+        </div>
+      </div>
+      <div id="textCard" class="card" aria-label="הטקסט שזוהה">
+        <div class="bar rec">
+          <label class="field"><span>מנוע</span><select id="engine"></select></label>
+          <label class="field"><span>מודל</span><select id="model"></select></label>
+          <span class="grow"></span>
+          <button class="btn tonal" id="runPage" title="זיהוי העמוד הנוכחי">עמוד זה</button>
+          <button class="btn filled" id="runAll" title="זיהוי כל העמודים (Ctrl+Enter)" data-i="play">זהה הכל</button>
+        </div>
+        <div id="prog" role="progressbar" aria-label="התקדמות הזיהוי"><i></i></div>
+        <textarea id="text" spellcheck="false" aria-label="הטקסט שזוהה" placeholder="הטקסט שזוהה יופיע כאן. אפשר לערוך אותו ישירות."></textarea>
+        <div class="bar foot">
+          <button class="icon-btn" id="fontMinus" title="הקטנת גופן" aria-label="הקטנת גופן">א−</button>
+          <button class="icon-btn" id="fontPlus" title="הגדלת גופן" aria-label="הגדלת גופן">א+</button>
+          <span class="grow"></span>
+          <button class="btn text" id="save" title="שמירה לקובץ TXT" data-i="save">שמירה</button>
+          <button class="btn tonal" id="copy" title="העתקת כל הטקסט" data-i="copy">העתקה</button>
         </div>
       </div>
     </section>
-    <section id="settings" class="screen">
+    <section id="settings" class="screen" aria-label="הגדרות">
       <div class="settings-body">
         <h1>הגדרות</h1>
         <div class="card sect">
           <h3>מראה</h3>
-          <div class="setting"><div><div class="t">מצב תצוגה</div></div>
-            <div class="seg" id="modeSeg"><button data-v="auto">אוטומטי</button><button data-v="light">בהיר</button><button data-v="dark">כהה</button></div></div>
-          <div class="setting col"><div class="t">צבע ראשי <span id="seedName" class="muted"></span></div><div id="swatches"></div></div>
-          <div class="setting"><div class="t">גודל גופן הטקסט</div><input type="range" id="fontRange" min="14" max="34" step="1"></div>
+          <div class="setting"><div class="t">מצב תצוגה</div>
+            <div class="seg" id="modeSeg" role="group" aria-label="מצב תצוגה"><button data-v="auto">אוטומטי</button><button data-v="light">בהיר</button><button data-v="dark">כהה</button></div></div>
+          <div class="setting col"><div class="t">צבע ראשי <span id="seedName" class="muted"></span></div><div id="swatches" role="group" aria-label="צבע ראשי"></div></div>
+          <div class="setting"><div class="t">צפיפות ממשק</div>
+            <div class="seg" id="densSeg" role="group" aria-label="צפיפות ממשק"><button data-v="normal">רגיל</button><button data-v="compact">מצומצם</button></div></div>
+          <div class="setting"><label class="t" for="fontRange">גודל גופן הטקסט</label><input type="range" id="fontRange" min="14" max="34" step="1"></div>
         </div>
         <div class="card sect">
           <h3>זיהוי</h3>
-          <div class="setting"><div><div class="t">מנוע ברירת מחדל</div><div class="s muted" id="engineHint"></div></div><select id="engineDef"></select></div>
-          <div class="setting"><div><div class="t">מודל ברירת מחדל</div><div class="s muted">למנוע המובנה ול-Tesseract</div></div><select id="modelDef"></select></div>
-          <div class="setting"><div><div class="t">תיקון אותיות סופיות באמצע מילה</div></div><input type="checkbox" id="sofit"></div>
+          <div class="setting"><div><label class="t" for="engineDef">מנוע ברירת מחדל</label><div class="s muted" id="engineHint"></div></div><select id="engineDef"></select></div>
+          <div class="setting"><div><label class="t" for="modelDef">מודל ברירת מחדל</label><div class="s muted">למנוע המובנה ול-Tesseract</div></div><select id="modelDef"></select></div>
+          <div class="setting"><label class="t" for="sofit">תיקון אותיות סופיות באמצע מילה</label><input type="checkbox" id="sofit"></div>
+        </div>
+        <div class="card sect">
+          <h3>קיצורי מקשים</h3>
+          <table class="keys"><tbody>
+            <tr><td>פתיחת קבצים</td><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td></tr>
+            <tr><td>זיהוי כל העמודים</td><td><kbd>Ctrl</kbd>+<kbd>Enter</kbd></td></tr>
+            <tr><td>הגדלה / הקטנה / איפוס</td><td><kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd> (או Ctrl+גלגלת)</td></tr>
+            <tr><td>עמוד קודם / הבא</td><td><kbd>Alt</kbd>+<kbd>PageUp</kbd> / <kbd>PageDown</kbd></td></tr>
+            <tr><td>הצגה או הסתרה של לוח העמודים</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd></td></tr>
+            <tr><td>כרטיסייה הבאה / הקודמת</td><td><kbd>Ctrl</kbd>+<kbd>Tab</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd></td></tr>
+            <tr><td>מעבר לכרטיסייה לפי מספר</td><td><kbd>Ctrl</kbd>+<kbd>1</kbd> … <kbd>9</kbd></td></tr>
+            <tr><td>סגירת כרטיסייה / פתיחה מחדש</td><td><kbd>Ctrl</kbd>+<kbd>W</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd></td></tr>
+            <tr><td>זיהוי / הגדרות</td><td><kbd>Ctrl</kbd>+<kbd>R</kbd> / <kbd>Ctrl</kbd>+<kbd>,</kbd></td></tr>
+          </tbody></table>
         </div>
         <div class="card sect">
           <h3>מודלים חיצוניים</h3>
           <p class="muted">הנח קובץ <bdi dir="ltr">name.traineddata</bdi> בתיקייה <bdi dir="ltr">models</bdi> שליד התוכנה. הוא יופיע ברשימת המודלים בהפעלה הבאה.</p>
         </div>
-        <p class="muted about">Kore OCR <span id="ver" dir="ltr">0.0.6</span></p>
+        <p class="muted about">Kore OCR <span id="ver" dir="ltr">0.0.7</span></p>
       </div>
     </section>
   </main>
 </div>
-<footer id="status"><span id="statusText"></span><span class="grow"></span><span id="statusEngine"></span></footer>
+<footer id="status"><span id="statusText" role="status" aria-live="polite"></span><span class="grow"></span><span id="statusEngine"></span></footer>
+<div id="toast" role="status" aria-live="polite"></div>
 <input id="file" type="file" multiple accept="image/*,application/pdf,.pdf" hidden>
 <script src="vendor/tesseract.min.js"></script>
 <script type="module" src="app.js"></script>

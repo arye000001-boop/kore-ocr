@@ -145,6 +145,7 @@ fn main() {
                 .title("Kore OCR")
                 .inner_size(1180.0, 760.0)
                 .min_inner_size(760.0, 480.0)
+                .decorations(false)
                 .disable_drag_drop_handler();
             if let Some(d) = portable_dir() { w = w.data_directory(d); }
             w.build()?;
