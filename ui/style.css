@@ -22,8 +22,8 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 
 /* title bar: tabs live inside it, like a browser */
 #titlebar{display:flex;align-items:flex-end;gap:2px;height:44px;padding:6px 8px 0 0;background:var(--topbar);flex:none}
-#tabs{display:flex;gap:2px;min-width:0;overflow:hidden;align-items:flex-end}
-.tab{position:relative;display:flex;align-items:center;gap:6px;height:38px;max-width:190px;min-width:90px;padding:0 6px 0 10px;border-radius:var(--r) var(--r) 0 0;color:var(--onSurfaceVariant);cursor:default;flex:0 1 190px;border:0;background:none;font:inherit;text-align:start}
+#tabs{display:flex;gap:2px;min-width:0;overflow:hidden;align-items:flex-end;flex:0 1 auto}
+.tab{position:relative;display:flex;align-items:center;gap:6px;height:38px;width:170px;padding:0 6px 0 10px;border-radius:var(--r) var(--r) 0 0;color:var(--onSurfaceVariant);cursor:default;flex:0 1 170px;border:0;background:none;font:inherit;text-align:start}
 .tab:hover{background:var(--hover)}
 .tab[aria-selected=true]{background:var(--reader);color:var(--onSurface)}
 .tab .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;unicode-bidi:plaintext}
@@ -101,7 +101,9 @@ main{flex:1;min-width:0;background:var(--gutter);border-radius:var(--r) 0 0 0;ov
 
 /* recognition panel */
 #textCard{flex:1}
-.bar.rec{flex-wrap:wrap;align-items:flex-end}
+.bar.rec{flex-direction:column;align-items:stretch;gap:var(--s3);padding:var(--s3)}
+.fields{display:flex;gap:var(--s2)} .fields .field{flex:1} .fields select{width:100%}
+.acts{display:flex;gap:var(--s2)} .acts .filled{flex:1;justify-content:center}
 .field{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--onSurfaceVariant)}
 select{appearance:none;-webkit-appearance:none;height:var(--h);min-width:118px;padding:0 var(--s3) 0 30px;border:1px solid var(--outlineVariant);border-radius:var(--r);background:var(--reader) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat left 10px center;color:var(--onSurface);font:inherit;cursor:pointer}
 select:hover{border-color:var(--primary)} select:disabled{opacity:.5}

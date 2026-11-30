@@ -107,7 +107,7 @@ const docs = [], closed = []; let cur = -1, busy = false, nid = 1;
 const doc = () => docs[cur];
 let pdfLib;
 async function loadPdfLib() {
-  if (!pdfLib) { pdfLib = await import('./vendor/pdf.min.mjs'); pdfLib.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.min.mjs', location.href).href; }
+  if (!pdfLib) { pdfLib = await import('./vendor/pdf.min.js'); pdfLib.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.min.js', location.href).href; }
   return pdfLib;
 }
 async function openFiles(files, name) {

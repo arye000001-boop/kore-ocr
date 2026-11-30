@@ -53,11 +53,14 @@
       </div>
       <div id="textCard" class="card" aria-label="הטקסט שזוהה">
         <div class="bar rec">
-          <label class="field"><span>מנוע</span><select id="engine"></select></label>
-          <label class="field"><span>מודל</span><select id="model"></select></label>
-          <span class="grow"></span>
-          <button class="btn tonal" id="runPage" title="זיהוי העמוד הנוכחי">עמוד זה</button>
-          <button class="btn filled" id="runAll" title="זיהוי כל העמודים (Ctrl+Enter)" data-i="play">זהה הכל</button>
+          <div class="fields">
+            <label class="field"><span>מנוע</span><select id="engine"></select></label>
+            <label class="field"><span>מודל</span><select id="model"></select></label>
+          </div>
+          <div class="acts">
+            <button class="btn filled" id="runAll" title="זיהוי כל העמודים (Ctrl+Enter)" data-i="play">זהה את כל העמודים</button>
+            <button class="btn tonal" id="runPage" title="זיהוי העמוד הנוכחי בלבד">עמוד זה</button>
+          </div>
         </div>
         <div id="prog" role="progressbar" aria-label="התקדמות הזיהוי"><i></i></div>
         <textarea id="text" spellcheck="false" aria-label="הטקסט שזוהה" placeholder="הטקסט שזוהה יופיע כאן. אפשר לערוך אותו ישירות."></textarea>
