@@ -39,6 +39,7 @@ jobs:
           cd dist/KoreOCR
           note() { echo "::notice title=$1::$(echo "$2" | tr '\r\n' '  ' | cut -c1-400)"; }
           T=$(./engines/tesseract/tesseract.exe ../../test.png stdout -l heb4 --tessdata-dir models 2>&1 || true); note tesseract "$T"
+          T=$(cat ../../test.png | ./engines/tesseract/tesseract.exe stdin stdout -l heb4 --tessdata-dir models 2>&1 || true); note tesseract-stdin "$T"
           powershell -NoProfile -Command "Start-Process -Wait -FilePath ./kore-ocr.exe -ArgumentList '--selftest','../../test.png','../../direct.txt'" || true
           note oneocr-direct "$(cat ../../direct.txt 2>/dev/null || echo NO-OUTPUT)"
       - name: Portability check
