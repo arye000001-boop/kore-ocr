@@ -4,7 +4,7 @@ mod oneocr;
 
 use serde_json::{json, Value};
 use std::sync::Mutex;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 
 fn exe_dir() -> PathBuf {
@@ -74,46 +74,50 @@ fn hide(cmd: &mut Command) {
     let _ = cmd;
 }
 
-// Raw PNG bytes in the body, engine/lang in headers.
+// Raw PNG bytes in the body, engine/lang in headers. Nothing is written to disk.
 #[tauri::command]
 async fn ocr_cli(request: tauri::ipc::Request<'_>) -> Result<String, String> {
     let tauri::ipc::InvokeBody::Raw(data) = request.body() else { return Err("no image".into()) };
     let hdr = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
     let (engine, lang) = (hdr("engine"), hdr("lang"));
-    let lang = if lang.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '+') && !lang.is_empty() { lang } else { "heb".into() };
+    let lang = if !lang.is_empty() && lang.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '+') { lang } else { "heb4".into() };
+    let data = data.clone();
 
-    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-    let base = std::env::temp_dir().join(format!("kore_{}_{}", std::process::id(), stamp));
-    let img = base.with_extension("png");
-    std::fs::write(&img, data).map_err(|e| e.to_string())?;
-
-    let result = tauri::async_runtime::spawn_blocking({
-        let img = img.clone();
-        let base = base.clone();
-        move || -> Result<String, String> {
-            match engine.as_str() {
-                "tesseract" => {
-                    let exe = find_tesseract().ok_or("tesseract לא נמצא")?;
-                    let mut c = Command::new(exe);
-                    c.arg(&img).arg("stdout").args(["-l", &lang, "--psm", "3"]);
-                    let td = exe_dir().join("models");
-                    if td.is_dir() { c.arg("--tessdata-dir").arg(td); }
-                    hide(&mut c);
-                    let o = c.output().map_err(|e| e.to_string())?;
-                    Ok(String::from_utf8_lossy(&o.stdout).to_string())
-                }
-                "oneocr" => {
-                    let png = std::fs::read(&img).map_err(|e| e.to_string())?;
-                    run_oneocr(&png)
-                }
-                _ => Err("מנוע לא מוכר".into()),
+    tauri::async_runtime::spawn_blocking(move || -> Result<String, String> {
+        match engine.as_str() {
+            "oneocr" => run_oneocr(&data),
+            "tesseract" => {
+                use std::io::Write;
+                use std::process::Stdio;
+                let exe = find_tesseract().ok_or("tesseract לא נמצא")?;
+                let mut c = Command::new(exe);
+                c.args(["stdin", "stdout", "-l", &lang, "--psm", "3"]);
+                let td = exe_dir().join("models");
+                if td.is_dir() { c.arg("--tessdata-dir").arg(td); }
+                c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+                hide(&mut c);
+                let mut child = c.spawn().map_err(|e| e.to_string())?;
+                let mut stdin = child.stdin.take().ok_or("stdin")?;
+                let w = std::thread::spawn(move || { let _ = stdin.write_all(&data); });
+                let o = child.wait_with_output().map_err(|e| e.to_string())?;
+                let _ = w.join();
+                Ok(String::from_utf8_lossy(&o.stdout).to_string())
             }
+            _ => Err("מנוע לא מוכר".into()),
         }
     })
     .await
-    .map_err(|e| e.to_string())?;
-    let _ = std::fs::remove_file(Path::new(&img));
-    result
+    .map_err(|e| e.to_string())?
+}
+
+// Portable mode: WebView2 profile (settings, caches) lives in <exe dir>/data, never in %LOCALAPPDATA%.
+fn portable_dir() -> Option<PathBuf> {
+    let d = exe_dir().join("data");
+    std::fs::create_dir_all(&d).ok()?;
+    let probe = d.join(".w");
+    std::fs::write(&probe, b"1").ok()?;
+    let _ = std::fs::remove_file(probe);
+    Some(d)
 }
 
 fn main() {
@@ -135,6 +139,16 @@ fn main() {
                 Some(d) => b.status(200).header("Content-Type", "application/octet-stream").body(d).unwrap(),
                 None => { b = b.status(404); b.body(Vec::new()).unwrap() }
             }
+        })
+        .setup(|app| {
+            let mut w = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
+                .title("Kore OCR")
+                .inner_size(1180.0, 760.0)
+                .min_inner_size(760.0, 480.0)
+                .disable_drag_drop_handler();
+            if let Some(d) = portable_dir() { w = w.data_directory(d); }
+            w.build()?;
+            Ok(())
         })
         .invoke_handler(tauri::generate_handler![detect_engines, list_models, ocr_cli])
         .run(tauri::generate_context!())

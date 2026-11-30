@@ -41,6 +41,16 @@ jobs:
           T=$(./engines/tesseract/tesseract.exe ../../test.png stdout -l heb4 --tessdata-dir models 2>&1 || true); note tesseract "$T"
           powershell -NoProfile -Command "Start-Process -Wait -FilePath ./kore-ocr.exe -ArgumentList '--selftest','../../test.png','../../direct.txt'" || true
           note oneocr-direct "$(cat ../../direct.txt 2>/dev/null || echo NO-OUTPUT)"
+      - name: Portability check
+        shell: bash
+        continue-on-error: true
+        run: |
+          cd dist/KoreOCR
+          rm -rf "$LOCALAPPDATA/app.kore.ocr" data
+          powershell -NoProfile -Command "\$p = Start-Process -PassThru ./kore-ocr.exe; Start-Sleep -Seconds 12; Stop-Process -Id \$p.Id -Force"
+          L=$([ -d "$LOCALAPPDATA/app.kore.ocr" ] && echo "YES: created in LOCALAPPDATA" || echo "no")
+          D=$([ -d data ] && echo "yes ($(find data -type f | wc -l) files)" || echo "NO")
+          echo "::notice title=portable::localappdata-leak=$L ; data-next-to-exe=$D"
       - name: UI screenshots
         shell: bash
         continue-on-error: true
