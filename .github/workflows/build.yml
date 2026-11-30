@@ -21,7 +21,7 @@ jobs:
           cp -r models dist/KoreOCR/models
           cp licenses/* dist/KoreOCR/licenses/
           [ -d engines ] && cp -r engines dist/KoreOCR/engines || true
-      # Real run of the bundled engines on a generated Hebrew image (results appear as annotations)
+      # Real run of the engines on a generated Hebrew image (results appear as annotations)
       - name: Selftest engines
         shell: bash
         continue-on-error: true
@@ -39,9 +39,23 @@ jobs:
           cd dist/KoreOCR
           note() { echo "::notice title=$1::$(echo "$2" | tr '\r\n' '  ' | cut -c1-400)"; }
           T=$(./engines/tesseract/tesseract.exe ../../test.png stdout -l heb4 --tessdata-dir models 2>&1 || true); note tesseract "$T"
-          T=$(./engines/tesseract/tesseract.exe ../../test.png stdout -l DictaRashi --tessdata-dir models 2>&1 || true); note tesseract-dicta "$T"
-          ./engines/winocr/backend/ocr_backend.exe --input ../../test.png --text-output ../../w.txt --engine windows > ../../w.log 2>&1 || true
-          note winocr "$(cat ../../w.txt 2>/dev/null) || LOG: $(tail -c 300 ../../w.log)"
+          powershell -NoProfile -Command "Start-Process -Wait -FilePath ./kore-ocr.exe -ArgumentList '--selftest','../../test.png','../../direct.txt'" || true
+          note oneocr-direct "$(cat ../../direct.txt 2>/dev/null || echo NO-OUTPUT)"
+      - name: UI screenshots
+        shell: bash
+        continue-on-error: true
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          (cd ui && python -m http.server 8123 >/dev/null 2>&1 &)
+          sleep 3
+          E="/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
+          mkdir -p /tmp/shots
+          for s in demo demo,dark settings settings,dark; do
+            "$E" --headless=new --disable-gpu --hide-scrollbars --window-size=1280,800 --virtual-time-budget=6000 --screenshot="$(cygpath -w /tmp/shots)\\${s//,/-}.png" "http://localhost:8123/index.html#$s" >/dev/null 2>&1 || true
+          done
+          ls -l /tmp/shots
+          cd /tmp/shots && git init -q -b ci-shots && git config user.name ci && git config user.email ci@users.noreply.github.com
+          git add . && git commit -qm "screenshots ${GITHUB_SHA::7}" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-shots
       - uses: actions/upload-artifact@v4
         with: { name: KoreOCR-portable, path: dist/KoreOCR, compression-level: 6 }
       - uses: actions/upload-artifact@v4

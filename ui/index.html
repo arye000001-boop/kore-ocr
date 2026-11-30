@@ -7,23 +7,86 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="bar">
-  <button id="open" class="btn primary">הוסף קבצים</button>
-  <button id="paste" class="btn" title="Ctrl+V">הדבק</button>
-  <span class="sep"></span>
-  <select id="engine" title="מנוע"></select>
-  <select id="script" title="מודל"></select>
-  <button id="run" class="btn accent" title="Ctrl+Enter">זהה טקסט</button>
-  <span class="grow"></span>
-  <span id="status" class="status"></span>
-  <button id="copy" class="btn">העתק</button>
-  <button id="save" class="btn">שמור TXT</button>
+<header id="tabbar">
+  <div id="tabs" role="tablist"></div>
+  <button id="newTab" class="icon-btn" title="הוספת קבצים (Ctrl+O)" data-i="add"></button>
 </header>
-<main>
-  <aside id="thumbs"></aside>
-  <section id="view"><div id="empty">גרור לכאן תמונות או PDF<br><small>או הדבק מהלוח</small></div><img id="pageImg" hidden alt=""></section>
-  <section id="out"><textarea id="text" spellcheck="false" placeholder="הטקסט יופיע כאן"></textarea><div id="prog" hidden><i></i></div></section>
-</main>
+<div id="shell">
+  <nav id="rail">
+    <button class="rail-item on" data-screen="ocr"><span class="pill" data-i="scan"></span><span class="lbl">זיהוי</span></button>
+    <button class="rail-item" data-screen="settings"><span class="pill" data-i="gear"></span><span class="lbl">הגדרות</span></button>
+  </nav>
+  <main>
+    <section id="ocr" class="screen on">
+      <div id="panes">
+        <div id="pageCard" class="card">
+          <div class="bar">
+            <button class="icon-btn" id="prev" data-i="chevR" title="עמוד קודם"></button>
+            <span id="pageNo" class="muted">–</span>
+            <button class="icon-btn" id="next" data-i="chevL" title="עמוד הבא"></button>
+            <span class="grow"></span>
+            <button class="icon-btn" id="zoomOut" data-i="zoomOut" title="הקטנה"></button>
+            <button class="icon-btn" id="zoomIn" data-i="zoomIn" title="הגדלה"></button>
+          </div>
+          <div id="viewWrap">
+            <div id="thumbs"></div>
+            <div id="view">
+              <div id="empty">
+                <div class="big" data-i="scan"></div>
+                <h2>גרור לכאן תמונות או PDF</h2>
+                <p class="muted">או הדבק מהלוח (Ctrl+V)</p>
+                <div class="row"><button class="btn filled" id="pick">בחירת קבצים</button><button class="btn tonal" id="paste">הדבקה</button></div>
+              </div>
+              <img id="pageImg" hidden alt="">
+            </div>
+          </div>
+        </div>
+        <div id="textCard" class="card">
+          <div class="bar">
+            <select id="engine" title="מנוע"></select>
+            <select id="model" title="מודל"></select>
+            <span class="grow"></span>
+            <button class="btn tonal" id="runPage">עמוד זה</button>
+            <button class="btn filled" id="runAll" title="Ctrl+Enter"><span data-i="play"></span>זהה הכל</button>
+          </div>
+          <div id="prog"><i></i></div>
+          <textarea id="text" spellcheck="false" placeholder="הטקסט שזוהה יופיע כאן"></textarea>
+          <div class="bar foot">
+            <button class="icon-btn" id="fontMinus" title="הקטנת גופן">א−</button>
+            <button class="icon-btn" id="fontPlus" title="הגדלת גופן">א+</button>
+            <span class="grow"></span>
+            <button class="btn text" id="save"><span data-i="save"></span>שמירה</button>
+            <button class="btn tonal" id="copy"><span data-i="copy"></span>העתקה</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section id="settings" class="screen">
+      <div class="settings-body">
+        <h1>הגדרות</h1>
+        <div class="card sect">
+          <h3>מראה</h3>
+          <div class="setting"><div><div class="t">מצב תצוגה</div></div>
+            <div class="seg" id="modeSeg"><button data-v="auto">אוטומטי</button><button data-v="light">בהיר</button><button data-v="dark">כהה</button></div></div>
+          <div class="setting col"><div class="t">צבע ראשי <span id="seedName" class="muted"></span></div><div id="swatches"></div></div>
+          <div class="setting"><div class="t">גודל גופן הטקסט</div><input type="range" id="fontRange" min="14" max="34" step="1"></div>
+        </div>
+        <div class="card sect">
+          <h3>זיהוי</h3>
+          <div class="setting"><div><div class="t">מנוע ברירת מחדל</div><div class="s muted" id="engineHint"></div></div><select id="engineDef"></select></div>
+          <div class="setting"><div><div class="t">מודל ברירת מחדל</div><div class="s muted">למנוע המובנה ול-Tesseract</div></div><select id="modelDef"></select></div>
+          <div class="setting"><div><div class="t">תיקון אותיות סופיות באמצע מילה</div></div><input type="checkbox" id="sofit"></div>
+        </div>
+        <div class="card sect">
+          <h3>מודלים חיצוניים</h3>
+          <p class="muted">הנח קובץ <bdi dir="ltr">שם.traineddata</bdi> בתיקייה <bdi dir="ltr">models</bdi> שליד התוכנה. הוא יופיע ברשימת המודלים בהפעלה הבאה.</p>
+        </div>
+        <p class="muted about">Kore OCR <span id="ver">0.0.5</span></p>
+      </div>
+    </section>
+  </main>
+</div>
+<footer id="status"><span id="statusText"></span><span class="grow"></span><span id="statusEngine"></span></footer>
 <input id="file" type="file" multiple accept="image/*,application/pdf,.pdf" hidden>
 <script src="vendor/tesseract.min.js"></script>
 <script type="module" src="app.js"></script>

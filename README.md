@@ -14,7 +14,7 @@ Actions ← הריצה האחרונה ← Artifacts:
 |---|---|---|
 | מובנה | בתוך ה-exe | Tesseract/WASM, עובד בכל מחשב |
 | Tesseract מהיר | `engines/tesseract/tesseract.exe` | מהיר פי כמה מהמובנה |
-| Windows OCR | `engines/winocr/backend/ocr_backend.exe` | המהיר והמדויק; או משתנה סביבה `KORE_WINOCR` |
+| Windows OCR | `engines/oneocr` | המהיר והמדויק; או משתנה סביבה `KORE_WINOCR` |
 
 תיקיית `engines/` נמצאת במאגר, וה-CI מצרף אותה אוטומטית לחבילה.
 

@@ -1,6 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod oneocr;
+
 use serde_json::{json, Value};
+use std::sync::Mutex;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -30,20 +33,22 @@ fn find_tesseract() -> Option<PathBuf> {
     first_existing(c)
 }
 
-// Windows built-in OCR (OneOCR) through an external backend. Never bundled: the user points to it.
-fn find_winocr() -> Option<PathBuf> {
-    let d = exe_dir();
-    let mut c = vec![d.join("engines/winocr/backend/ocr_backend.exe"), d.join("backend/ocr_backend.exe")];
-    if let Some(l) = local_app() { c.push(l.join("HebrewBooks/OCR/backend/ocr_backend.exe")); }
-    if let Ok(p) = std::env::var("KORE_WINOCR") { c.insert(0, PathBuf::from(p)); }
-    first_existing(c)
+static ENGINE: Mutex<Option<oneocr::OneOcr>> = Mutex::new(None);
+
+fn run_oneocr(png: &[u8]) -> Result<String, String> {
+    let mut g = ENGINE.lock().map_err(|_| "lock")?;
+    if g.is_none() {
+        let dir = oneocr::find_dir().ok_or("מנוע Windows OCR לא נמצא")?;
+        *g = Some(oneocr::OneOcr::new(&dir)?);
+    }
+    Ok(g.as_ref().unwrap().recognize(png)?.join("\n"))
 }
 
 #[tauri::command]
 fn detect_engines() -> Value {
     json!({
         "tesseract": find_tesseract().map(|p| p.to_string_lossy().to_string()),
-        "winocr": find_winocr().map(|p| p.to_string_lossy().to_string()),
+        "oneocr": oneocr::find_dir().map(|p| p.to_string_lossy().to_string()),
     })
 }
 
@@ -97,16 +102,9 @@ async fn ocr_cli(request: tauri::ipc::Request<'_>) -> Result<String, String> {
                     let o = c.output().map_err(|e| e.to_string())?;
                     Ok(String::from_utf8_lossy(&o.stdout).to_string())
                 }
-                "winocr" => {
-                    let exe = find_winocr().ok_or("מנוע Windows OCR לא נמצא")?;
-                    let out = base.with_extension("txt");
-                    let mut c = Command::new(exe);
-                    c.arg("--input").arg(&img).arg("--text-output").arg(&out).args(["--engine", "windows"]);
-                    hide(&mut c);
-                    let o = c.output().map_err(|e| e.to_string())?;
-                    let t = std::fs::read_to_string(&out).map_err(|_| String::from_utf8_lossy(&o.stderr).to_string())?;
-                    let _ = std::fs::remove_file(&out);
-                    Ok(t)
+                "oneocr" => {
+                    let png = std::fs::read(&img).map_err(|e| e.to_string())?;
+                    run_oneocr(&png)
                 }
                 _ => Err("מנוע לא מוכר".into()),
             }
@@ -119,6 +117,13 @@ async fn ocr_cli(request: tauri::ipc::Request<'_>) -> Result<String, String> {
 }
 
 fn main() {
+    // CI self-test: kore-ocr.exe --selftest in.png out.txt
+    let a: Vec<String> = std::env::args().collect();
+    if a.len() == 4 && a[1] == "--selftest" {
+        let r = std::fs::read(&a[2]).map_err(|e| e.to_string()).and_then(|d| run_oneocr(&d));
+        let _ = std::fs::write(&a[3], match r { Ok(t) => t, Err(e) => format!("ERROR: {}", e) });
+        return;
+    }
     tauri::Builder::default()
         // models://  ->  <exe dir>/models  (lets the built-in WASM engine use external models)
         .register_uri_scheme_protocol("models", |_ctx, req| {
