@@ -32,7 +32,7 @@ def run_one(path):
 scores = {}; n = 0
 for fi, fn in enumerate(FONTS):
     for size, degrade, hard, label in ((38, False, False, "clean"), (22, True, False, "small+noisy"), (17, True, True, "hard")):
-        lines = random.sample(corpus, 10); im = page(fn, size, lines, degrade, hard); p = f"bench_{fi}_{size}.png"; ; im.save(p)
+        lines = random.sample(corpus, 10); im = page(fn, size, lines, degrade, hard); p = f"bench_{fi}_{size}.png"; im.save(p)
         ref = norm("".join(lines)); res = run_one(p)
         for eng, txt in res.items():
             hyp = norm(txt); cer = Levenshtein.distance(ref, hyp) / max(1, len(ref))
