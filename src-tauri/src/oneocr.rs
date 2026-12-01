@@ -69,8 +69,9 @@ impl OneOcr {
     pub fn new(dir: &Path) -> Result<Self, String> {
         let mut errs: Vec<String> = vec![];
         let prev = std::env::current_dir().ok();
+        let abs_only = std::env::var("KORE_ONEOCR_MODE").map_or(false, |m| m == "abs"); // diagnostics: old behaviour only
         // (1) relative name, cwd = engine folder (works even when the folder name has Hebrew letters)
-        if std::env::set_current_dir(dir).is_ok() {
+        if !abs_only && std::env::set_current_dir(dir).is_ok() {
             match unsafe { Self::init(dir, "oneocr.onemodel", "in place (relative)") } {
                 Ok(o) => { if let Some(p) = &prev { let _ = std::env::set_current_dir(p); } return Ok(o); }
                 Err(e) => errs.push(e),
@@ -80,6 +81,7 @@ impl OneOcr {
         // (2) absolute
         let abs = dir.join("oneocr.onemodel").to_string_lossy().to_string();
         match unsafe { Self::init(dir, &abs, "in place (absolute)") } { Ok(o) => return Ok(o), Err(e) => errs.push(e) }
+        if abs_only { return Err(errs.join(" | ")); }
         // (3) ASCII copy
         if let Some(t) = ascii_copy_dir() {
             let mut ok = true;

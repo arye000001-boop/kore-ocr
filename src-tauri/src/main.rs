@@ -160,7 +160,7 @@ fn main() {
     // CI self-test: kore-ocr.exe --selftest in.png out.txt  (writes the recognised lines, or ERROR: ...)
     let a: Vec<String> = std::env::args().collect();
     if a.len() == 4 && a[1] == "--selftest" {
-        let r = std::fs::read(&a[2]).map_err(|e| e.to_string()).and_then(|d| with_oneocr(|o| o.recognize(&d)));
+        let r = std::fs::read(&a[2]).map_err(|e| e.to_string()).and_then(|d| with_oneocr(|o| { let _ = std::fs::write(format!("{}.how", a[3]), &o.how); o.recognize(&d) }));
         let _ = std::fs::write(&a[3], match r {
             Ok(v) => v["lines"].as_array().map(|l| l.iter().map(|x| x["text"].as_str().unwrap_or("").to_string()).collect::<Vec<_>>().join("\n")).unwrap_or_default(),
             Err(e) => format!("ERROR: {}", e),
