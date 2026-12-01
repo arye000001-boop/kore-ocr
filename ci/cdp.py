@@ -1,5 +1,6 @@
 import json, subprocess, time, base64, urllib.request, os, sys, tempfile
 from websocket import create_connection
+sys.stdout.reconfigure(encoding="utf-8")
 E = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 out = sys.argv[1]; os.makedirs(out, exist_ok=True)
 p = subprocess.Popen([E, "--headless=new", "--disable-gpu", "--remote-debugging-port=9222", "--user-data-dir=" + tempfile.mkdtemp(), "--hide-scrollbars", "about:blank"])

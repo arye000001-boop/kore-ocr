@@ -6,15 +6,17 @@ root = sys.argv[1]            # dist/KoreOCR
 exe = os.path.join(root, "kore-ocr.exe"); tess = os.path.join(root, "engines", "tesseract", "tesseract.exe"); models = os.path.join(root, "models")
 corpus = open("ci/corpus.txt", encoding="utf8").read().split("\n"); random.seed(11)
 FONTS = [f for f in ["david.ttf", "nrkis.ttf", "miriam.ttf", "arial.ttf", "times.ttf"] if os.path.exists("C:/Windows/Fonts/" + f)]
-def page(fontname, size, lines, degrade):
+def page(fontname, size, lines, degrade, hard=False):
     f = ImageFont.truetype("C:/Windows/Fonts/" + fontname, size); W, H = 1500, 80 + int(len(lines) * size * 1.6)
     im = Image.new("L", (W, H), 255); d = ImageDraw.Draw(im)
     for i, l in enumerate(lines):
         r = l[::-1]; w = d.textlength(r, font=f); d.text((W - 80 - w, 40 + i * size * 1.6), r, font=f, fill=20)
     if degrade:
-        im = im.filter(ImageFilter.GaussianBlur(0.9)).rotate(0.6, expand=False, fillcolor=255, resample=Image.BICUBIC)
-        px = im.load(); rnd = random.Random(3)
-        for _ in range(W * H // 25): x, y = rnd.randrange(W), rnd.randrange(H); px[x, y] = max(0, min(255, px[x, y] + rnd.randint(-70, 70)))
+        im = im.filter(ImageFilter.GaussianBlur(1.4 if hard else 0.9)).rotate(1.3 if hard else 0.6, expand=False, fillcolor=255, resample=Image.BICUBIC)
+        px = im.load(); rnd = random.Random(3); amp = 110 if hard else 70
+        for _ in range(W * H // (8 if hard else 25)): x, y = rnd.randrange(W), rnd.randrange(H); px[x, y] = max(0, min(255, px[x, y] + rnd.randint(-amp, amp)))
+        if hard:
+            import io; b = io.BytesIO(); im.save(b, "JPEG", quality=25); im = Image.open(io.BytesIO(b.getvalue())).convert("L")
     return im
 def norm(s): return "".join(ch for ch in s if "\u05d0" <= ch <= "\u05ea")
 def run_one(path):
@@ -29,8 +31,8 @@ def run_one(path):
     return out
 scores = {}; n = 0
 for fi, fn in enumerate(FONTS):
-    for size, degrade, label in ((38, False, "clean"), (26, True, "small+noisy")):
-        lines = random.sample(corpus, 10); im = page(fn, size, lines, degrade); p = f"bench_{fi}_{size}.png"; im.save(p)
+    for size, degrade, hard, label in ((38, False, False, "clean"), (22, True, False, "small+noisy"), (17, True, True, "hard")):
+        lines = random.sample(corpus, 10); im = page(fn, size, lines, degrade, hard); p = f"bench_{fi}_{size}.png"; ; im.save(p)
         ref = norm("".join(lines)); res = run_one(p)
         for eng, txt in res.items():
             hyp = norm(txt); cer = Levenshtein.distance(ref, hyp) / max(1, len(ref))

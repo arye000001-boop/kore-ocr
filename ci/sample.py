@@ -1,6 +1,9 @@
 from PIL import Image, ImageDraw, ImageFont
 lines = ["בראשית ברא אלהים את השמים ואת הארץ", "והארץ היתה תהו ובהו וחשך על פני תהום", "ורוח אלהים מרחפת על פני המים", "ויאמר אלהים יהי אור ויהי אור"]
-ft = ImageFont.truetype("C:/Windows/Fonts/david.ttf", 64)
+ft = None
+for f in ("david.ttf", "arial.ttf", "times.ttf"):
+    try: ft = ImageFont.truetype("C:/Windows/Fonts/" + f, 64); break
+    except Exception: pass
 pages = []
 for n in range(3):
     im = Image.new("RGB", (1240, 1754), "white"); d = ImageDraw.Draw(im)
