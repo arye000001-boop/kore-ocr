@@ -48,7 +48,7 @@ jobs:
         run: |
           pip install -q pillow rapidfuzz
           python ci/bench.py dist/KoreOCR > /tmp/bench.log 2>&1 || echo "bench failed" >> /tmp/bench.log
-          echo "::notice title=bench::$(cat /tmp/bench.log | tail -c 2400 | tr '\n' '|')"
+          echo "::notice title=bench::$(tail -c 2400 /tmp/bench.log | tr -d '\r' | tr '\n' '|')"
       - name: Portability check
         shell: bash
         continue-on-error: true
@@ -65,7 +65,7 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           bash ci/shots.sh > /tmp/ss.log 2>&1 || echo "shots script failed rc=$?" >> /tmp/ss.log
-          echo "::notice title=shots-log::$(tail -c 2200 /tmp/ss.log | tr '\n\"' '  ')"
+          echo "::notice title=shots-log::$(tail -c 2600 /tmp/ss.log | tr -d '\r' | tr '\n"' '| ')"
       - uses: actions/upload-artifact@v4
         with: { name: KoreOCR-portable, path: dist/KoreOCR, compression-level: 6 }
       - uses: actions/upload-artifact@v4
