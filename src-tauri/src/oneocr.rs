@@ -281,7 +281,8 @@ mod sys {
                 if !b.to_string_lossy().is_ascii() || !b.is_dir() { continue; }
                 let link = b.join(format!("kore_oneocr_{}", std::process::id()));
                 let _ = std::fs::remove_dir(&link);
-                let ok = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(&link).arg(target).creation_flags(0x0800_0000).output().map(|o| o.status.success()).unwrap_or(false);
+                let tgt = target.to_string_lossy().replace('/', "\\"); // mklink rejects forward slashes
+                let ok = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(&link).arg(&tgt).creation_flags(0x0800_0000).output().map(|o| o.status.success()).unwrap_or(false);
                 if ok && link.join("oneocr.dll").is_file() { return Some(link); }
             }
             None

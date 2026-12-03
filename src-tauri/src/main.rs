@@ -258,6 +258,8 @@ fn main() {
                 .decorations(false);
             if let Ok(i) = tauri::image::Image::from_bytes(include_bytes!("../icons/icon.png")) { w = w.icon(i)?; }
             if let Some(d) = portable_dir() { w = w.data_directory(d); }
+            // test builds: expose the page over the DevTools protocol so CI can drive the real app
+            if let Ok(port) = std::env::var("KORE_DEBUG_PORT") { w = w.additional_browser_args(&format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={} --remote-allow-origins=*", port)); }
             w.build()?;
             Ok(())
         })

@@ -72,7 +72,10 @@ jobs:
           echo "::notice title=shots-log::$(tail -c 3500 /tmp/ss.log | tr -d '\r' | tr '\n"' '| ')"
       - name: Remove test leftovers from the package
         shell: bash
-        run: rm -rf dist/KoreOCR/data dist/KoreOCR/samples
+        run: |
+          taskkill //F //IM kore-ocr.exe //IM msedgewebview2.exe >/dev/null 2>&1 || true
+          sleep 3
+          rm -rf dist/KoreOCR/data dist/KoreOCR/samples || true
       - uses: actions/upload-artifact@v4
         with: { name: KoreOCR-portable, path: dist/KoreOCR, compression-level: 6 }
       - uses: actions/upload-artifact@v4

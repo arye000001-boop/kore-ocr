@@ -13,7 +13,7 @@ def say(*a):
 
 class App:
     def __init__(self, args=(), root=ROOT):
-        env = dict(os.environ, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=f"--remote-debugging-port={PORT} --remote-allow-origins=*")
+        env = dict(os.environ, KORE_DEBUG_PORT=str(PORT))
         self.p = subprocess.Popen([os.path.join(root, "kore-ocr.exe"), *args], env=env, cwd=root)
         t0 = time.time(); self.ws = None
         while time.time() - t0 < 60 and not self.ws:
@@ -28,6 +28,8 @@ class App:
             try: diag.append(subprocess.run("netstat -ano | findstr :" + str(PORT), shell=True, capture_output=True, text=True).stdout[:200])
             except Exception: pass
             diag.append("data: " + str(os.path.isdir(os.path.join(root, "data"))))
+            try: self.p.kill()
+            except Exception: pass
             raise RuntimeError("could not attach to the app window: " + " | ".join(diag))
         self.id = 0; self.errs = []
         self.call("Runtime.enable"); self.call("Page.enable")
