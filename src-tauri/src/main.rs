@@ -140,10 +140,10 @@ fn run_tesseract(data: &[u8], lang: &str, psm: &str) -> Result<Value, String> {
     use std::process::Stdio;
     let exe = find_tesseract().ok_or("tesseract לא נמצא")?;
     let mut c = Command::new(exe);
-    c.args(["stdin", "stdout", "-l", lang, "--psm", psm]);
+    // tessedit_create_tsv works without a "tsv" config file (our models folder has no configs/ directory)
+    c.args(["stdin", "stdout", "-l", lang, "--psm", psm, "-c", "tessedit_create_tsv=1"]);
     let td = exe_dir().join("models");
     if td.is_dir() { c.arg("--tessdata-dir").arg(td); }
-    c.arg("tsv");
     c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
     hide(&mut c);
     let mut child = c.spawn().map_err(|e| e.to_string())?;
@@ -154,7 +154,14 @@ fn run_tesseract(data: &[u8], lang: &str, psm: &str) -> Result<Value, String> {
     let _ = w.join();
     let out = String::from_utf8_lossy(&o.stdout).to_string();
     if out.trim().is_empty() && !o.status.success() { return Err(format!("tesseract: {}", String::from_utf8_lossy(&o.stderr).trim())); }
-    Ok(tsv_to_json(&out))
+    let v = tsv_to_json(&out);
+    if v["lines"].as_array().map_or(true, |l| l.is_empty()) && !out.trim().is_empty() && !out.starts_with("level") {
+        // plain text came back instead of TSV: keep the text (no boxes) rather than losing it
+        let lines: Vec<Value> = out.lines().filter(|l| !l.trim().is_empty()).map(|l| json!({"text": l.trim(), "conf": 0, "box": [0, 0, 0, 0], "words": []})).collect();
+        return Ok(json!({"lines": lines, "engine": "tesseract", "plain": true}));
+    }
+    if v["lines"].as_array().map_or(true, |l| l.is_empty()) && !o.status.success() { return Err(format!("tesseract: {}", String::from_utf8_lossy(&o.stderr).trim())); }
+    Ok(v)
 }
 
 // Raw RGBA (headers fmt=rgba, w, h) or PNG in the body; engine/lang/psm in headers. Nothing is written to disk.

@@ -106,10 +106,10 @@ export function initLibrary(ctx) {
     if (st.view === 'details') {
       const th = (k, t) => `<span class="h" data-k="${k}" role="columnheader">${t}${st.sort[0] === k ? (st.sort[1] > 0 ? ' ▲' : ' ▼') : ''}</span>`;
       el.className = 'lib-list details';
-      el.innerHTML = `<div class="hdr" role="row">${th('n', 'שם')}${th('m', 'תאריך שינוי')}${th('t', 'סוג')}${th('s', 'גודל')}</div>` + shown.map((e, i) => `<div class="row${sel(i)}" data-i="${i}" role="option" aria-selected="${st.sel.has(i)}"><span class="c n"><i class="${e.d ? 'dir' : ''}">${icon(iconOf(e))}</i><span class="t">${esc(e.n)}</span>${st.search ? `<small class="loc" dir="ltr">${esc(parentOf(e.p) || '')}</small>` : ''}</span><span class="c m">${fmtDate(e.m)}</span><span class="c y">${typeOf(e)}</span><span class="c s">${e.d ? '' : fmtSize(e.s)}</span></div>`).join('');
+      el.innerHTML = `<div class="hdr" role="row">${th('n', 'שם')}${th('m', 'תאריך שינוי')}${th('t', 'סוג')}${th('s', 'גודל')}</div>` + shown.map((e, i) => `<div class="row${sel(i)}" data-i="${i}" role="option" aria-selected="${st.sel.has(i)}"><span class="c n"><i class="${e.d ? 'dir' : ''}">${icon(iconOf(e))}</i><span class="t" dir="auto">${esc(e.n)}</span>${st.search ? `<small class="loc" dir="ltr">${esc(parentOf(e.p) || '')}</small>` : ''}</span><span class="c m"><bdi dir="ltr">${fmtDate(e.m)}</bdi></span><span class="c y">${typeOf(e)}</span><span class="c s"><bdi dir="ltr">${e.d ? '' : fmtSize(e.s)}</bdi></span></div>`).join('');
     } else {
       el.className = 'lib-list grid';
-      el.innerHTML = shown.map((e, i) => `<div class="tile${sel(i)}" data-i="${i}" role="option" aria-selected="${st.sel.has(i)}"><div class="th">${e.d ? `<i class="big dir">${icon('folder')}</i>` : `<canvas data-t="${i}"></canvas><i class="big">${icon(iconOf(e))}</i>`}</div><div class="t" title="${esc(e.n)}">${esc(e.n)}</div></div>`).join('');
+      el.innerHTML = shown.map((e, i) => `<div class="tile${sel(i)}" data-i="${i}" role="option" aria-selected="${st.sel.has(i)}"><div class="th">${e.d ? `<i class="big dir">${icon('folder')}</i>` : `<canvas data-t="${i}"></canvas><i class="big">${icon(iconOf(e))}</i>`}</div><div class="t" dir="auto" title="${esc(e.n)}">${esc(e.n)}</div></div>`).join('');
       lazyThumbs();
     }
   }
