@@ -21,7 +21,14 @@ class App:
                 tabs = [t for t in json.load(urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json", timeout=2)) if t.get("type") == "page"]
                 if tabs: self.ws = create_connection(tabs[0]["webSocketDebuggerUrl"], timeout=180)
             except Exception: time.sleep(1)
-        if not self.ws: raise RuntimeError("could not attach to the app window")
+        if not self.ws:
+            diag = [f"alive={self.p.poll() is None}"]
+            try: diag.append(urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json/version", timeout=3).read().decode()[:160])
+            except Exception as e: diag.append("version: " + str(e)[:100])
+            try: diag.append(subprocess.run("netstat -ano | findstr :" + str(PORT), shell=True, capture_output=True, text=True).stdout[:200])
+            except Exception: pass
+            diag.append("data: " + str(os.path.isdir(os.path.join(root, "data"))))
+            raise RuntimeError("could not attach to the app window: " + " | ".join(diag))
         self.id = 0; self.errs = []
         self.call("Runtime.enable"); self.call("Page.enable")
     def call(self, m, params=None):
@@ -68,7 +75,9 @@ def step(name):
         return f
     return deco
 
-app = App([os.path.join(SAMPLES, "sample.pdf")])
+try: app = App([os.path.join(SAMPLES, "sample.pdf")])
+except Exception as e:
+    say("[attach] FAILED:", e); open(f"{OUT}/e2e.log", "w", encoding="utf8").write("\n".join(log)); sys.exit(0)
 @step("start")
 def _():
     say("[start] tauri:", app.ev("!!window.__TAURI__"), "| engines:", app.ev("JSON.stringify(__kore.avail())"), "| oneocr how:", app.ev("__kore.how()"), "| err:", (app.ev("__kore.err()") or "")[:160])

@@ -12,7 +12,8 @@ foreach ($k in $dirs.Keys) {
     $how = if (Test-Path "$out.how") { (Get-Content "$out.how" -Raw).Trim() } else { "-" }
     $okc = if ($t -like "*שלום*") { "OK" } else { "FAIL" }
     $mm = if ($m -eq "") { "auto" } else { $m }
-    $res += "$k/$mm=$okc($how)"
+    $err = if ($okc -eq "FAIL") { " [" + $t.Substring(0, [Math]::Min(150, $t.Length)).Replace("`n"," ") + "]" } else { "" }
+    $res += "$k/$mm=$okc($how)$err"
   }
 }
 $env:KORE_ONEOCR_MODE = ""
