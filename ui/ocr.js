@@ -3,7 +3,8 @@
 const invoke = window.__TAURI__?.core?.invoke;
 export const RASHI_MIN_CONF = 82;   // a Tesseract Rashi line replaces the Windows line only above this mean confidence
 
-const toPng = async c => new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/png'))).arrayBuffer());
+// raw RGBA straight from the canvas: no PNG encode/decode round trip
+const rawOf = c => ({ bytes: new Uint8Array(c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height).data.buffer), w: c.width, h: c.height });
 const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
 const cropCanvas = (src, r) => {
   const c = document.createElement('canvas'), w = Math.max(1, r.x1 - r.x0), h = Math.max(1, r.y1 - r.y0);
@@ -19,12 +20,12 @@ const shiftLines = (res, dx, dy) => {
 
 // ---- engines -------------------------------------------------------------------------------
 async function runOneOcr(c) {
-  const j = await invoke('ocr_cli', await toPng(c), { headers: { engine: 'oneocr', lang: 'x' } });
-  return JSON.parse(j);
+  const r = rawOf(c);
+  return JSON.parse(await invoke('ocr_cli', r.bytes, { headers: { engine: 'oneocr', lang: 'x', fmt: 'rgba', w: String(r.w), h: String(r.h) } }));
 }
 async function runNativeTess(c, model, psm) {
-  const j = await invoke('ocr_cli', await toPng(c), { headers: { engine: 'tesseract', lang: model, psm: String(psm) } });
-  return JSON.parse(j);
+  const r = rawOf(c);
+  return JSON.parse(await invoke('ocr_cli', r.bytes, { headers: { engine: 'tesseract', lang: model, psm: String(psm), fmt: 'rgba', w: String(r.w), h: String(r.h) } }));
 }
 let wasmWorker, wasmKey;
 async function runWasm(c, model, psm, external, onProg) {

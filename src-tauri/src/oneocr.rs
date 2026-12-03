@@ -64,41 +64,49 @@ fn ascii_copy_dir() -> Option<PathBuf> {
 }
 
 impl OneOcr {
-    /// Tries: (1) in place with a relative model name from inside the folder, (2) in place, absolute path,
-    /// (3) a temporary ASCII-path copy. Returns the first that works, or all the reasons.
+    /// oneocr.dll opens the model with CreateFileA, i.e. the path must be in the system ANSI code page.
+    /// Strategies (first that works wins): ANSI path -> 8.3 short path -> ASCII junction -> ASCII copy.
+    /// KORE_ONEOCR_MODE=utf8|ansi|short|junction|copy forces one strategy (diagnostics).
     pub fn new(dir: &Path) -> Result<Self, String> {
+        let mode = std::env::var("KORE_ONEOCR_MODE").unwrap_or_default();
+        let want = |m: &str| mode.is_empty() || mode == m;
         let mut errs: Vec<String> = vec![];
-        let prev = std::env::current_dir().ok();
-        let abs_only = std::env::var("KORE_ONEOCR_MODE").map_or(false, |m| m == "abs"); // diagnostics: old behaviour only
-        // (1) relative name, cwd = engine folder (works even when the folder name has Hebrew letters)
-        if !abs_only && std::env::set_current_dir(dir).is_ok() {
-            match unsafe { Self::init(dir, "oneocr.onemodel", "in place (relative)") } {
-                Ok(o) => { if let Some(p) = &prev { let _ = std::env::set_current_dir(p); } return Ok(o); }
-                Err(e) => errs.push(e),
-            }
-            if let Some(p) = &prev { let _ = std::env::set_current_dir(p); }
-        } else { errs.push("set_current_dir failed".into()); }
-        // (2) absolute
-        let abs = dir.join("oneocr.onemodel").to_string_lossy().to_string();
-        match unsafe { Self::init(dir, &abs, "in place (absolute)") } { Ok(o) => return Ok(o), Err(e) => errs.push(e) }
-        if abs_only { return Err(errs.join(" | ")); }
-        // (3) ASCII copy
-        if let Some(t) = ascii_copy_dir() {
-            let mut ok = true;
-            for f in FILES {
-                let (s, d) = (dir.join(f), t.join(f));
-                let same = d.metadata().ok().zip(s.metadata().ok()).map_or(false, |(a, b)| a.len() == b.len());
-                if !same && std::fs::copy(&s, &d).is_err() { ok = false; errs.push(format!("copy {} failed", f)); break; }
-            }
-            if ok {
-                let model = t.join("oneocr.onemodel").to_string_lossy().to_string();
-                match unsafe { Self::init(&t, &model, "ascii copy") } { Ok(o) => return Ok(o), Err(e) => errs.push(e) }
+        let model = dir.join("oneocr.onemodel");
+        let model_s = model.to_string_lossy().to_string();
+        let try_init = |base: &Path, bytes: Vec<u8>, how: &str, errs: &mut Vec<String>| -> Option<Self> {
+            match unsafe { Self::init(base, bytes, how) } { Ok(o) => Some(o), Err(e) => { errs.push(e); None } }
+        };
+        if mode == "utf8" { return try_init(dir, model_s.clone().into_bytes(), "utf8 (diagnostic)", &mut errs).ok_or_else(|| errs.join(" | ")); }
+        if want("ansi") {
+            if model_s.is_ascii() { if let Some(o) = try_init(dir, model_s.clone().into_bytes(), "path (ascii)", &mut errs) { return Ok(o); } }
+            else if let Some(b) = sys::ansi_bytes(&model_s) { if let Some(o) = try_init(dir, b, "path (ansi)", &mut errs) { return Ok(o); } }
+            else { errs.push("path not representable in the ANSI code page".into()); }
+        }
+        if want("short") {
+            if let Some(sp) = sys::short_path(&model_s) { if sp.is_ascii() { if let Some(o) = try_init(dir, sp.clone().into_bytes(), "short path (8.3)", &mut errs) { return Ok(o); } } else { errs.push("short path is not ASCII".into()); } }
+            else { errs.push("no 8.3 short path on this volume".into()); }
+        }
+        if want("junction") {
+            if let Some(link) = sys::make_junction(dir) {
+                let m = link.join("oneocr.onemodel").to_string_lossy().to_string();
+                if let Some(o) = try_init(&link, m.into_bytes(), "junction", &mut errs) { return Ok(o); }
+            } else { errs.push("junction could not be created".into()); }
+        }
+        if want("copy") {
+            if let Some(t) = ascii_copy_dir() {
+                let mut ok = true;
+                for f in FILES {
+                    let (s, d) = (dir.join(f), t.join(f));
+                    let same = d.metadata().ok().zip(s.metadata().ok()).map_or(false, |(a, b)| a.len() == b.len());
+                    if !same && std::fs::copy(&s, &d).is_err() { ok = false; errs.push(format!("copy {} failed", f)); break; }
+                }
+                if ok { let m = t.join("oneocr.onemodel").to_string_lossy().to_string(); if let Some(o) = try_init(&t, m.into_bytes(), "ascii copy", &mut errs) { return Ok(o); } }
             }
         }
         Err(format!("Windows OCR לא הצליח להיטען ({}): {}", dir.display(), errs.join(" | ")))
     }
 
-    unsafe fn init(base: &Path, model: &str, how: &str) -> Result<Self, String> {
+    unsafe fn init(base: &Path, model: Vec<u8>, how: &str) -> Result<Self, String> {
         let ort = load(&base.join("onnxruntime.dll"))?;
         let lib = load(&base.join("oneocr.dll"))?;
         let (mut o, mut pl, mut po): (P, P, P) = (std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut());
@@ -109,7 +117,7 @@ impl OneOcr {
         let maxl = sym!(lib, "OcrProcessOptionsSetMaxRecognitionLineCount", FMax);
         chk(init(&mut o), "CreateOcrInitOptions")?;
         chk(delay(o, 0), "SetUseModelDelayLoad")?;
-        let m = CString::new(model.as_bytes()).map_err(|e| e.to_string())?;
+        let m = CString::new(model).map_err(|e| e.to_string())?;
         let key = CString::new(KEY).unwrap();
         let rc = pipe(m.as_ptr(), key.as_ptr(), o, &mut pl);
         if rc != 0 { return Err(format!("{}: CreateOcrPipeline returned {}", how, rc)); }
@@ -121,6 +129,18 @@ impl OneOcr {
     /// {lines:[{text,conf,box:[x0,y0,x1,y1],words:[{t,c,b:[x0,y0,x1,y1]}]}]}, conf 0..100
     pub fn recognize(&self, png: &[u8]) -> Result<Value, String> {
         let (w, h, bgra) = decode_bgra(png)?;
+        self.recognize_bgra(w, h, &bgra)
+    }
+
+    /// Raw RGBA from the canvas (no PNG round trip).
+    pub fn recognize_rgba(&self, w: u32, h: u32, rgba: &[u8]) -> Result<Value, String> {
+        if rgba.len() < (w as usize) * (h as usize) * 4 { return Err("bad image size".into()); }
+        let mut bgra = rgba.to_vec();
+        for p in bgra.chunks_exact_mut(4) { p.swap(0, 2); }
+        self.recognize_bgra(w, h, &bgra)
+    }
+
+    fn recognize_bgra(&self, w: u32, h: u32, bgra: &[u8]) -> Result<Value, String> {
         let img = Img { t: 3, col: w as i32, row: h as i32, pad1: 0, step: (w * 4) as i32, pad2: 0, data: bgra.as_ptr(), data_size: bgra.len() as i64 };
         unsafe {
             let run = sym!(self.lib, "RunOcrPipeline", FRun);
@@ -200,8 +220,80 @@ fn decode_bgra(data: &[u8]) -> Result<(u32, u32, Vec<u8>), String> {
 
 /// Best-effort removal of the ASCII fallback copy on exit.
 pub fn cleanup() {
+    sys::remove_junctions();
     for v in ["PUBLIC", "ProgramData", "TEMP", "TMP"] {
         if let Some(p) = std::env::var_os(v) { let d = PathBuf::from(p).join("kore_oneocr"); if d.is_dir() { let _ = std::fs::remove_dir_all(d); } }
     }
     let _ = std::fs::remove_dir_all(r"C:\kore_oneocr");
+}
+
+
+mod sys {
+    use std::path::{Path, PathBuf};
+    #[cfg(windows)]
+    mod w {
+        #[link(name = "kernel32")]
+        extern "system" {
+            pub fn WideCharToMultiByte(cp: u32, flags: u32, wide: *const u16, wlen: i32, out: *mut u8, outlen: i32, def: *const u8, used: *mut i32) -> i32;
+            pub fn GetShortPathNameW(src: *const u16, dst: *mut u16, len: u32) -> u32;
+        }
+    }
+    /// The path in the system ANSI code page (what narrow Win32 APIs expect), or None if a character does not fit.
+    pub fn ansi_bytes(s: &str) -> Option<Vec<u8>> {
+        #[cfg(windows)]
+        unsafe {
+            let wide: Vec<u16> = s.encode_utf16().collect();
+            let mut used: i32 = 0;
+            let n = w::WideCharToMultiByte(0, 0, wide.as_ptr(), wide.len() as i32, std::ptr::null_mut(), 0, std::ptr::null(), &mut used);
+            if n <= 0 { return None; }
+            let mut out = vec![0u8; n as usize];
+            let mut used: i32 = 0;
+            let n2 = w::WideCharToMultiByte(0, 0, wide.as_ptr(), wide.len() as i32, out.as_mut_ptr(), n, std::ptr::null(), &mut used);
+            if n2 <= 0 || used != 0 { return None; }
+            Some(out)
+        }
+        #[cfg(not(windows))]
+        { Some(s.as_bytes().to_vec()) }
+    }
+    pub fn short_path(s: &str) -> Option<String> {
+        #[cfg(windows)]
+        unsafe {
+            let wide: Vec<u16> = s.encode_utf16().chain(std::iter::once(0)).collect();
+            let n = w::GetShortPathNameW(wide.as_ptr(), std::ptr::null_mut(), 0);
+            if n == 0 { return None; }
+            let mut buf = vec![0u16; n as usize + 1];
+            let m = w::GetShortPathNameW(wide.as_ptr(), buf.as_mut_ptr(), buf.len() as u32);
+            if m == 0 { return None; }
+            Some(String::from_utf16_lossy(&buf[..m as usize]))
+        }
+        #[cfg(not(windows))]
+        { Some(s.to_string()) }
+    }
+    /// A directory junction with a plain ASCII name pointing at `target` (no admin rights, no copying).
+    pub fn make_junction(target: &Path) -> Option<PathBuf> {
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            let mut base: Vec<PathBuf> = vec![];
+            for v in ["PUBLIC", "ProgramData", "TEMP", "TMP"] { if let Some(p) = std::env::var_os(v) { base.push(PathBuf::from(p)); } }
+            base.push(PathBuf::from(r"C:\"));
+            for b in base {
+                if !b.to_string_lossy().is_ascii() || !b.is_dir() { continue; }
+                let link = b.join(format!("kore_oneocr_{}", std::process::id()));
+                let _ = std::fs::remove_dir(&link);
+                let ok = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(&link).arg(target).creation_flags(0x0800_0000).output().map(|o| o.status.success()).unwrap_or(false);
+                if ok && link.join("oneocr.dll").is_file() { return Some(link); }
+            }
+            None
+        }
+        #[cfg(not(windows))]
+        { let _ = target; None }
+    }
+    pub fn remove_junctions() {
+        #[cfg(windows)]
+        for v in ["PUBLIC", "ProgramData", "TEMP", "TMP"] {
+            if let Some(p) = std::env::var_os(v) { let link = PathBuf::from(p).join(format!("kore_oneocr_{}", std::process::id())); let _ = std::fs::remove_dir(&link); }
+        }
+        let _ = std::fs::remove_dir(format!(r"C:\kore_oneocr_{}", std::process::id()));
+    }
 }

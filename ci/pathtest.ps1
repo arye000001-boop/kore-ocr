@@ -1,19 +1,19 @@
 $ErrorActionPreference = "Continue"
-$he = Join-Path $env:RUNNER_TEMP "בדיקה עברית"
-New-Item -ItemType Directory -Force $he | Out-Null
-Copy-Item "dist\KoreOCR" "$he\KoreOCR" -Recurse -Force
+$base = $env:RUNNER_TEMP
+$dirs = @{ "ascii" = "$PWD\dist\KoreOCR" }
+foreach ($n in @("café", "עברית")) { $d = Join-Path $base $n; New-Item -ItemType Directory -Force $d | Out-Null; Copy-Item "dist\KoreOCR" "$d\KoreOCR" -Recurse -Force; $dirs[$n] = "$d\KoreOCR" }
 $res = @()
-foreach ($d in @("$PWD\dist\KoreOCR", "$he\KoreOCR")) {
-  foreach ($m in @("abs", "")) {
+foreach ($k in $dirs.Keys) {
+  foreach ($m in @("utf8", "ansi", "short", "junction", "copy", "")) {
     $env:KORE_ONEOCR_MODE = $m
-    $out = Join-Path $env:RUNNER_TEMP ("o_" + [guid]::NewGuid().ToString("N") + ".txt")
-    Start-Process -Wait -FilePath "$d\kore-ocr.exe" -ArgumentList '--selftest', "$PWD\test.png", $out
+    $out = Join-Path $base ("o_" + [guid]::NewGuid().ToString("N") + ".txt")
+    Start-Process -Wait -FilePath "$($dirs[$k])\kore-ocr.exe" -ArgumentList '--selftest', "$PWD\test.png", $out
     $t = if (Test-Path $out) { (Get-Content $out -Raw -Encoding UTF8).Trim() } else { "NO-OUTPUT" }
     $how = if (Test-Path "$out.how") { (Get-Content "$out.how" -Raw).Trim() } else { "-" }
-    $kind = if ($d -like "*בדיקה*") { "HEBREW-PATH" } else { "ascii-path" }
-    $res += "$kind mode=[$m] how=[$how] -> $t"
+    $okc = if ($t -like "*שלום*") { "OK" } else { "FAIL" }
+    $mm = if ($m -eq "") { "auto" } else { $m }
+    $res += "$k/$mm=$okc($how)"
   }
 }
 $env:KORE_ONEOCR_MODE = ""
-Write-Output ($res -join " || ")
-"::notice title=pathtest::" + ($res -join " || ").Replace("`r","").Replace("`n"," ")
+"::notice title=pathtest::" + ($res -join " ; ")

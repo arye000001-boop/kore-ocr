@@ -21,7 +21,14 @@
   </div>
 </header>
 
-<main id="ocr" aria-label="זיהוי טקסט">
+<div id="shell">
+<nav id="rail" aria-label="ניווט ראשי">
+  <button class="rail-item" data-screen="library" title="ספרייה — סייר קבצים וחיפוש (Ctrl+Shift+F)"><span class="pill" data-i="library"></span><span class="lbl">ספרייה</span></button>
+  <button class="rail-item on" data-screen="ocr" title="קריאה וזיהוי (Ctrl+R)"><span class="pill" data-i="scan_text"></span><span class="lbl">קריאה</span></button>
+</nav>
+<div id="screens">
+<section id="library" class="screen" aria-label="ספרייה"></section>
+<main id="ocr" class="screen on" aria-label="זיהוי טקסט">
   <aside id="side" class="card" aria-label="עמודים">
     <div class="side-head"><span class="chip on">דפים</span><span class="grow"></span><button class="icon-btn" id="sideClose" title="הסתרת לוח העמודים (Ctrl+Shift+L)" aria-label="הסתרת לוח העמודים" data-i="dismiss"></button></div>
     <div id="thumbs" role="list" tabindex="-1"></div>
@@ -37,6 +44,7 @@
       <span id="legend" class="legend" hidden><i class="c3"></i>מתחת ל-75 <i class="c2"></i>75–89 <i class="c1"></i>90+</span>
       <select id="ovMode" aria-label="סוג הסימון על הדף" title="סוג הסימון על הדף"><option value="words">מילים</option><option value="lines">שורות</option></select>
       <button class="icon-btn" id="ovToggle" title="הצגת מה שזוהה על הדף, עם אחוזי ביטחון" aria-label="הצגת הזיהוי על הדף" aria-pressed="false" data-i="scan_text"></button>
+      <button class="icon-btn" id="regionBtn" title="סימון אזור לזיהוי (Ctrl+Shift+A)" aria-label="סימון אזור לזיהוי" aria-pressed="false" data-i="crop"></button>
       <button class="icon-btn" id="add2" title="הוספת קבצים (Ctrl+O)" aria-label="הוספת קבצים" data-i="add"></button>
     </div>
     <div id="scroller" tabindex="0" aria-label="עמודי המסמך. אפשר לגלול, או לעבור עמוד בחצים">
@@ -58,21 +66,28 @@
 
   <section id="textCard" class="card" aria-label="זיהוי והטקסט שזוהה">
     <div class="rec">
-      <div class="row2"><span class="lab" id="lblScript">כתב</span>
-        <div class="seg" id="scriptSeg" role="radiogroup" aria-labelledby="lblScript">
-          <button role="radio" data-v="heb" title="ספרים מודפסים בכתב מרובע">מרובע</button>
-          <button role="radio" data-v="rashi" title="כתב רש״י">רש״י</button>
-          <button role="radio" data-v="mixed" title="עמודים שמשלבים מרובע ורש״י, כל שורה במנוע המתאים לה">מעורב</button>
-        </div></div>
-      <div class="row2"><label class="lab" for="engine">מנוע</label>
-        <select id="engine"></select></div>
-      <div id="engStatus" class="status-chip" role="status"></div>
-      <div class="row2"><label class="lab" for="scope">עמודים</label>
-        <select id="scope"><option value="all">כל המסמך</option><option value="cur">העמוד הנוכחי</option><option value="range">טווח…</option></select>
-        <input id="range" type="text" placeholder="לדוגמה: 1-5, 8" aria-label="טווח עמודים" hidden dir="ltr"></div>
-      <div class="acts">
-        <button class="btn filled grow" id="runBtn" title="התחלת זיהוי (Ctrl+Enter)" data-i="play">זהה</button>
-        <button class="btn tonal" id="stopBtn" title="עצירת הזיהוי" hidden data-i="dismiss">עצור</button>
+      <div class="seg full" id="modeSeg2" role="tablist" aria-label="מצב">
+        <button role="tab" data-v="ocr" title="זיהוי טקסט מתמונה של העמוד">זיהוי OCR</button>
+        <button role="tab" data-v="extract" title="הוצאת הטקסט שכבר מוטבע בקובץ ה-PDF, בלי OCR">חילוץ מה-PDF</button>
+      </div>
+      <p class="hint" id="modeHint"></p>
+      <div id="ocrOpts">
+        <div class="row2"><span class="lab" id="lblScript">כתב</span>
+          <div class="seg" id="scriptSeg" role="radiogroup" aria-labelledby="lblScript">
+            <button role="radio" data-v="heb" title="ספרים מודפסים בכתב מרובע">עברי</button>
+            <button role="radio" data-v="rashi" title="כתב רש״י">רש״י</button>
+            <button role="radio" data-v="mixed" title="עמודים שמשלבים מרובע ורש״י: כל שורה במנוע המתאים לה">מעורב</button>
+          </div></div>
+        <div class="row2"><label class="lab" for="engine">מנוע</label><select id="engine"></select></div>
+        <div id="engStatus" class="status-chip" role="status"></div>
+      </div>
+      <div class="actions" role="group" aria-label="מה להריץ">
+        <button class="act primary" id="runAll" title="כל העמודים במסמך (Ctrl+Enter)" data-i="document"><span class="at">כל המסמך</span><kbd>Ctrl+Enter</kbd></button>
+        <button class="act" id="runPage" title="העמוד שמוצג עכשיו (Ctrl+Shift+O)" data-i="document_text"><span class="at">העמוד הנוכחי</span><kbd>Ctrl+Shift+O</kbd></button>
+        <button class="act" id="runRegion" title="גרירה על הדף לסימון אזור (Ctrl+Shift+A)" data-i="crop"><span class="at">אזור מסומן</span><kbd>Ctrl+Shift+A</kbd></button>
+        <button class="act" id="runRange" title="טווח עמודים, למשל 1-5, 8" data-i="text_bullet_list_square" aria-expanded="false"><span class="at">לפי טווח עמודים</span><span class="chev" data-i="chevron_down"></span></button>
+        <div class="range" id="rangeBox" hidden><input id="range" type="text" dir="ltr" placeholder="1-5, 8, 10-12" aria-label="טווח עמודים"><button class="btn filled" id="rangeGo">התחל</button></div>
+        <button class="btn tonal" id="stopBtn" hidden data-i="dismiss">עצירה</button>
       </div>
     </div>
     <div id="prog" role="progressbar" aria-label="התקדמות הזיהוי"><i></i></div>
@@ -88,12 +103,15 @@
       <button class="icon-btn" id="fontPlus" title="הגדלת גופן" aria-label="הגדלת גופן">א+</button>
       <button class="icon-btn" id="joinBtn" title="החלפת מעברי שורה ברווח (טקסט רציף)" aria-label="איחוד שורות" data-i="join_lines"></button>
       <span class="grow"></span>
+      <button class="btn text" id="spdf" title="שמירת PDF עם שכבת טקסט שאפשר לחפש בה" data-i="document_pdf">PDF</button>
       <button class="btn text" id="docx" title="ייצוא לקובץ Word" data-i="word_doc">Word</button>
       <button class="btn text" id="save" title="שמירה לקובץ TXT" data-i="save">TXT</button>
       <button class="btn tonal" id="copy" title="העתקת כל הטקסט" data-i="copy">העתקה</button>
     </div>
   </section>
 </main>
+</div>
+</div>
 
 <footer id="status"><span id="statusText" role="status" aria-live="polite"></span><span class="grow"></span><span id="statusEngine"></span></footer>
 
@@ -109,7 +127,13 @@
         <div class="seg" id="densSeg" role="group" aria-label="צפיפות ממשק"><button data-v="normal">רגיל</button><button data-v="compact">מצומצם</button></div></div>
       <div class="setting"><label class="t" for="fontRange">גודל גופן הטקסט</label><input type="range" id="fontRange" min="14" max="34" step="1"></div>
     </section>
+    <section><h3>גופן הטקסט</h3>
+      <div class="setting col"><label class="t" for="ffSel">גופן</label><select id="ffSel" class="wide"></select>
+        <div id="ffPrev" class="ff-prev" dir="rtl">בראשית ברא אלהים את השמים ואת הארץ. והארץ היתה תהו ובהו</div>
+        <button class="btn text" id="ffSys" hidden>טעינת גופנים מהמערכת…</button></div>
+    </section>
     <section><h3>זיהוי</h3>
+      <div class="setting"><div><label class="t" for="par">מקביליות</label><div class="s muted">כמה עמודים לזהות בו־זמנית (אוטומטי לפי המעבד)</div></div><select id="par"><option value="auto">אוטומטי</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>
       <div class="setting"><label class="t" for="modelHeb">מודל למרובע</label><select id="modelHeb"></select></div>
       <div class="setting"><label class="t" for="modelRashi">מודל לרש״י</label><select id="modelRashi"></select></div>
       <div class="setting"><div><label class="t" for="cols">זיהוי עמודות אוטומטי</label><div class="s muted">מפצל עמוד עם שני טורים ומזהה כל טור בנפרד</div></div><input type="checkbox" id="cols"></div>
@@ -127,13 +151,15 @@
         <tr><td>כרטיסייה הבאה / הקודמת</td><td><kbd>Ctrl</kbd>+<kbd>Tab</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd></td></tr>
         <tr><td>כרטיסייה לפי מספר</td><td><kbd>Ctrl</kbd>+<kbd>1</kbd> … <kbd>9</kbd></td></tr>
         <tr><td>סגירת כרטיסייה / פתיחה מחדש</td><td><kbd>Ctrl</kbd>+<kbd>W</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd></td></tr>
+        <tr><td>זיהוי עמוד / אזור</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd> / <kbd>A</kbd></td></tr>
+        <tr><td>ספרייה</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></td></tr>
         <tr><td>הגדרות</td><td><kbd>Ctrl</kbd>+<kbd>,</kbd></td></tr>
       </tbody></table>
     </section>
     <section><h3>מודלים חיצוניים</h3>
       <p class="muted">הנח קובץ <bdi dir="ltr">name.traineddata</bdi> בתיקייה <bdi dir="ltr">models</bdi> שליד התוכנה, והוא יופיע ברשימות המודלים בהפעלה הבאה.</p>
     </section>
-    <p class="muted about"><img src="icon.png" alt="" width="40" height="40"><br>Kore OCR <span id="ver" dir="ltr">0.0.7</span></p>
+    <p class="muted about"><img src="icon.png" alt="" width="40" height="40"><br>Kore OCR <span id="ver" dir="ltr">0.0.8</span></p>
   </div>
 </aside>
 <div id="tip" role="tooltip" hidden></div>
@@ -143,6 +169,7 @@
 <script>window.PV = {};</script>
 <script src="vendor/columns.js"></script>
 <script src="vendor/jszip.min.js"></script>
+<script src="vendor/readorder.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
