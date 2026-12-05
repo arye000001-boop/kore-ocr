@@ -15,9 +15,9 @@ const parentOf = p => { const m = p.replace(/[\\/]+$/, ''); const i = Math.max(m
 export function initLibrary(ctx) {
   // ctx: { open(paths), toast(msg), getPdfLib(), root: element }
   const root = ctx.root;
-  const st = { path: '', hist: [], hi: -1, entries: [], sel: new Set(), last: -1, view: 'details', sort: ['n', 1], filter: 'docs', search: null, hits: [], fav: [], recent: [], roots: null, hidden: false };
-  S.storeGet('lib').then(v => { if (v) { Object.assign(st, { view: v.view || 'details', filter: v.filter || 'docs', fav: v.fav || [], recent: v.recent || [], sort: v.sort || ['n', 1] }); st.start = v.path; } build(); init(); });
-  const persist = () => S.storeSet('lib', { view: st.view, filter: st.filter, fav: st.fav, recent: st.recent.slice(0, 30), sort: st.sort, path: st.path });
+  const st = { path: '', hist: [], hi: -1, entries: [], sel: new Set(), last: '', scope: 'here', q: '', hidden: false, view: 'details', sort: ['n', 1], filter: 'docs', search: null, hits: [], fav: [], recent: [], roots: null, hidden: false };
+  S.storeGet('lib').then(v => { if (v) { Object.assign(st, { view: v.view || 'details', filter: v.filter || 'docs', fav: v.fav || [], recent: v.recent || [], sort: v.sort || ['n', 1], scope: v.scope || 'here', hidden: !!v.hidden }); st.start = v.path; st.q = v.q || ''; } build(); init(); });
+  const persist = () => S.storeSet('lib', { view: st.view, filter: st.filter, fav: st.fav, recent: st.recent.slice(0, 40), sort: st.sort, path: st.path, scope: st.scope, hidden: st.hidden, q: st.q });
 
   function build() {
     root.innerHTML = `
@@ -43,7 +43,7 @@ export function initLibrary(ctx) {
     $('#lq', root).addEventListener('input', onQuery);
     $('#lq', root).addEventListener('keydown', e => { if (e.key === 'Escape') clearSearch(); if (e.key === 'Enter') runSearch(); });
     $('#lqx', root).onclick = clearSearch;
-    $('#lscope', root).onchange = () => { if ($('#lq', root).value.trim()) runSearch(); };
+    $('#lscope', root).value = st.scope; $('#lscope', root).onchange = e => { st.scope = e.target.value; persist(); if ($('#lq', root).value.trim()) runSearch(); };
     $('#lfilter', root).value = st.filter; $('#lfilter', root).onchange = e => { st.filter = e.target.value; persist(); if (st.search) runSearch(); else render(); };
     $('#lback', root).onclick = () => go(st.hi - 1, true); $('#lfwd', root).onclick = () => go(st.hi + 1, true);
     $('#lup', root).onclick = up; $('#lref', root).onclick = () => nav(st.path, false, true);
@@ -52,8 +52,8 @@ export function initLibrary(ctx) {
     $('#lpath', root).addEventListener('keydown', e => { if (e.key === 'Enter') nav(e.target.value.trim(), true); });
     $('#llist', root).addEventListener('keydown', onKey);
     $('#llist', root).addEventListener('click', onClick);
-    $('#llist', root).addEventListener('dblclick', e => { const r = e.target.closest('[data-i]'); if (r) openEntry(list()[+r.dataset.i]); });
-    $('#llist', root).addEventListener('contextmenu', e => { e.preventDefault(); const r = e.target.closest('[data-i]'); if (r) { if (!st.sel.has(+r.dataset.i)) { st.sel = new Set([+r.dataset.i]); render(); } menu(e.clientX, e.clientY); } });
+    $('#llist', root).addEventListener('dblclick', e => { const r = e.target.closest('[data-i]'); if (r) openEntry(shown[+r.dataset.i]); });
+    $('#llist', root).addEventListener('contextmenu', e => { e.preventDefault(); const r = e.target.closest('[data-i]'); if (r) { const it = shown[+r.dataset.i]; if (it && !st.sel.has(it.p)) { st.sel = new Set([it.p]); st.last = it.p; paintSel(); } menu(e.clientX, e.clientY); } });
     $('#llist', root).addEventListener('scroll', lazyThumbs, { passive: true });
     document.addEventListener('click', () => { $('#lmenu', root).hidden = true; });
     $('#ltree', root).addEventListener('click', onTree);
@@ -63,8 +63,9 @@ export function initLibrary(ctx) {
   async function init() {
     try { st.roots = await S.fsRoots(); } catch { st.roots = { drives: [], places: [] }; }
     renderTree();
+    if (st.q) { $('#lq', root).value = st.q; $('#lqx', root).hidden = false; }
     const start = st.start || (st.roots.places[0] && st.roots.places[0].path) || (st.roots.drives[0] && st.roots.drives[0].path) || '';
-    if (start) nav(start, true); else { $('#lstat', root).textContent = 'אין גישה למערכת הקבצים (מצב דפדפן)'; }
+    if (start) { await nav(start, true); if (st.q) runSearch(); } else { $('#lstat', root).textContent = 'אין גישה למערכת הקבצים (מצב דפדפן)'; }
   }
 
   // ----- navigation
@@ -72,7 +73,7 @@ export function initLibrary(ctx) {
     if (!path) return;
     try {
       const r = await S.fsList(path, st.hidden);
-      st.path = r.path; st.parent = r.parent; st.entries = r.entries; st.sel = new Set(); st.last = -1; st.search = null; st.hits = [];
+      st.path = r.path; st.parent = r.parent; st.entries = r.entries; st.sel = new Set(); st.last = ''; st.search = null; st.hits = [];
       $('#lq', root).value = ''; $('#lqx', root).hidden = true;
       if (push && !refresh) { st.hist = st.hist.slice(0, st.hi + 1); st.hist.push(path); st.hi = st.hist.length - 1; }
       $('#lpath', root).value = st.path; persist(); render();
@@ -91,7 +92,7 @@ export function initLibrary(ctx) {
   const passes = e => st.filter === 'all' || e.d || (st.filter === 'pdf' ? e.e === 'pdf' : st.filter === 'img' ? IMG.has(e.e) : (e.e === 'pdf' || IMG.has(e.e)));
   function list() {
     const base = st.search ? st.hits : st.entries.filter(passes);
-    const [k, dir] = st.sort, cmp = (a, b) => k === 'n' ? a.n.localeCompare(b.n, 'he', { numeric: true, sensitivity: 'base' }) : k === 'm' ? a.m - b.m : k === 's' ? a.s - b.s : typeOf(a).localeCompare(typeOf(b), 'he');
+    const [k, dir] = st.sort, cmp = (a, b) => k === 'n' ? a.n.localeCompare(b.n, 'he', { numeric: true, sensitivity: 'base' }) : k === 'm' ? a.m - b.m : k === 'c' ? (a.c || 0) - (b.c || 0) : k === 's' ? a.s - b.s : typeOf(a).localeCompare(typeOf(b), 'he');
     return base.slice().sort((a, b) => (b.d - a.d) || cmp(a, b) * dir);
   }
   let shown = [];
@@ -102,43 +103,52 @@ export function initLibrary(ctx) {
     const nd = shown.filter(e => e.d).length, nf = shown.length - nd;
     $('#lstat', root).textContent = st.search ? `חיפוש: ${shown.length} תוצאות${st.search.running ? ' · סורק…' : ''}` : `${nd} תיקיות · ${nf} קבצים`;
     if (!shown.length) { el.innerHTML = `<div class="lib-empty">${st.search ? (st.search.running ? 'מחפש…' : 'לא נמצאו קבצים') : 'התיקייה ריקה (או שאין בה קבצים מהסוג שנבחר)'}</div>`; return; }
-    const sel = i => st.sel.has(i) ? ' sel' : '';
+    const sel = e => st.sel.has(e.p) ? ' sel' : '';
     if (st.view === 'details') {
       const th = (k, t) => `<span class="h" data-k="${k}" role="columnheader">${t}${st.sort[0] === k ? (st.sort[1] > 0 ? ' ▲' : ' ▼') : ''}</span>`;
       el.className = 'lib-list details';
-      el.innerHTML = `<div class="hdr" role="row">${th('n', 'שם')}${th('m', 'תאריך שינוי')}${th('t', 'סוג')}${th('s', 'גודל')}</div>` + shown.map((e, i) => `<div class="row${sel(i)}" data-i="${i}" role="option" aria-selected="${st.sel.has(i)}"><span class="c n"><i class="${e.d ? 'dir' : ''}">${icon(iconOf(e))}</i><span class="t" dir="auto">${esc(e.n)}</span>${st.search ? `<small class="loc" dir="ltr">${esc(parentOf(e.p) || '')}</small>` : ''}</span><span class="c m"><bdi dir="ltr">${fmtDate(e.m)}</bdi></span><span class="c y">${typeOf(e)}</span><span class="c s"><bdi dir="ltr">${e.d ? '' : fmtSize(e.s)}</bdi></span></div>`).join('');
+      el.innerHTML = `<div class="hdr" role="row">${th('n', 'שם')}${th('m', 'תאריך שינוי')}${th('c', 'תאריך יצירה')}${th('t', 'סוג')}${th('s', 'גודל')}</div>` + shown.map((e, i) => `<div class="row${sel(e)}" data-i="${i}" role="option" aria-selected="${st.sel.has(e.p)}"><span class="c n"><i class="${e.d ? 'dir' : ''}">${icon(iconOf(e))}</i><span class="t" dir="auto">${esc(e.n)}</span>${st.search ? `<small class="loc" dir="ltr">${esc(parentOf(e.p) || '')}</small>` : ''}</span><span class="c m"><bdi dir="ltr">${fmtDate(e.m)}</bdi></span><span class="c m"><bdi dir="ltr">${fmtDate(e.c)}</bdi></span><span class="c y">${typeOf(e)}</span><span class="c s"><bdi dir="ltr">${e.d ? '' : fmtSize(e.s)}</bdi></span></div>`).join('');
     } else {
       el.className = 'lib-list grid';
-      el.innerHTML = shown.map((e, i) => `<div class="tile${sel(i)}" data-i="${i}" role="option" aria-selected="${st.sel.has(i)}"><div class="th">${e.d ? `<i class="big dir">${icon('folder')}</i>` : `<canvas data-t="${i}"></canvas><i class="big">${icon(iconOf(e))}</i>`}</div><div class="t" dir="auto" title="${esc(e.n)}">${esc(e.n)}</div></div>`).join('');
+      el.innerHTML = shown.map((e, i) => `<div class="tile${sel(e)}" data-i="${i}" role="option" aria-selected="${st.sel.has(e.p)}"><div class="th">${e.d ? `<i class="big dir">${icon('folder')}</i>` : `<canvas data-t="${i}"></canvas><i class="big">${icon(iconOf(e))}</i>`}</div><div class="t" dir="auto" title="${esc(e.n)}">${esc(e.n)}</div></div>`).join('');
       lazyThumbs();
     }
   }
   $('#llist', root)?.addEventListener?.('x', () => {});
   root.addEventListener('click', e => { const h = e.target.closest('.h'); if (!h) return; const k = h.dataset.k; st.sort = [k, st.sort[0] === k ? -st.sort[1] : 1]; persist(); render(); });
 
-  // ----- selection / keyboard
+  // ----- selection / keyboard (selection is kept by path and updated in place, so double-click and highlight stay stable)
+  const rowEls = () => [...root.querySelectorAll('#llist [data-i]')];
+  function paintSel() { rowEls().forEach(r => { const e = shown[+r.dataset.i]; const on = !!e && st.sel.has(e.p); r.classList.toggle('sel', on); r.setAttribute('aria-selected', on); }); }
   function onClick(e) {
-    const r = e.target.closest('[data-i]'); if (!r) { st.sel = new Set(); render(); return; }
-    const i = +r.dataset.i;
-    if (e.shiftKey && st.last >= 0) { st.sel = new Set(); for (let k = Math.min(i, st.last); k <= Math.max(i, st.last); k++) st.sel.add(k); }
-    else if (e.ctrlKey) { st.sel.has(i) ? st.sel.delete(i) : st.sel.add(i); st.last = i; }
-    else { st.sel = new Set([i]); st.last = i; }
-    render(); $('#llist', root).focus({ preventScroll: true });
+    const r = e.target.closest('[data-i]'); if (!r) { st.sel = new Set(); paintSel(); return; }
+    const i = +r.dataset.i, it = shown[i]; if (!it) return;
+    if (e.shiftKey && st.last) { const a = shown.findIndex(x => x.p === st.last), lo = Math.min(a < 0 ? i : a, i), hi = Math.max(a < 0 ? i : a, i); st.sel = new Set(shown.slice(lo, hi + 1).map(x => x.p)); }
+    else if (e.ctrlKey) { st.sel.has(it.p) ? st.sel.delete(it.p) : st.sel.add(it.p); st.last = it.p; }
+    else { st.sel = new Set([it.p]); st.last = it.p; }
+    paintSel(); $('#llist', root).focus({ preventScroll: true });
+  }
+  const selected = () => shown.filter(x => st.sel.has(x.p));
+  function openSelected() {
+    const sel = selected(); if (!sel.length) return;
+    if (sel.length === 1 && sel[0].d) return openEntry(sel[0]);
+    const f = sel.filter(x => !x.d && OPENABLE.has(x.e)).map(x => x.p); if (f.length) { st.recent = [...f, ...st.recent.filter(x => !f.includes(x))].slice(0, 40); persist(); ctx.open(f); }
   }
   function onKey(e) {
     const n = shown.length, cols = st.view === 'grid' ? Math.max(1, Math.floor($('#llist', root).clientWidth / 150)) : 1;
-    const move = d => { const i = Math.max(0, Math.min(n - 1, (st.last < 0 ? (d > 0 ? -1 : n) : st.last) + d)); if (e.shiftKey && st.last >= 0) { for (let k = Math.min(i, st.last); k <= Math.max(i, st.last); k++) st.sel.add(k); } else st.sel = new Set([i]); st.last = i; render(); root.querySelector(`[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' }); };
+    const cur = shown.findIndex(x => x.p === st.last);
+    const move = d => { if (!n) return; const i = Math.max(0, Math.min(n - 1, (cur < 0 ? (d > 0 ? -1 : n) : cur) + d)); if (e.shiftKey && cur >= 0) { const lo = Math.min(i, cur), hi = Math.max(i, cur); st.sel = new Set(shown.slice(lo, hi + 1).map(x => x.p)); st.last = shown[cur].p; st.cursor = shown[i].p; } else { st.sel = new Set([shown[i].p]); st.last = shown[i].p; } paintSel(); root.querySelector(`[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' }); };
     if (e.key === 'ArrowDown') { e.preventDefault(); move(cols); } else if (e.key === 'ArrowUp') { e.preventDefault(); move(-cols); }
     else if (e.key === 'ArrowLeft' && cols > 1) { e.preventDefault(); move(1); } else if (e.key === 'ArrowRight' && cols > 1) { e.preventDefault(); move(-1); }
-    else if (e.key === 'Home') { e.preventDefault(); st.last = -1; move(1); } else if (e.key === 'End') { e.preventDefault(); st.last = n; move(-1); }
-    else if (e.key === 'Enter') { e.preventDefault(); const sel = [...st.sel].map(i => shown[i]).filter(Boolean); if (sel.length === 1 && sel[0].d) openEntry(sel[0]); else { const f = sel.filter(x => !x.d && OPENABLE.has(x.e)).map(x => x.p); if (f.length) { st.recent = [...f, ...st.recent.filter(x => !f.includes(x))].slice(0, 30); persist(); ctx.open(f); } } }
+    else if (e.key === 'Home') { e.preventDefault(); st.last = ''; move(1); } else if (e.key === 'End') { e.preventDefault(); st.last = ''; move(-1); }
+    else if (e.key === 'Enter') { e.preventDefault(); openSelected(); }
     else if (e.key === 'Backspace') { e.preventDefault(); up(); } else if (e.key === 'F5') { e.preventDefault(); nav(st.path, false, true); }
     else if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); go(st.hi - 1); } else if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); go(st.hi + 1); }
-    else if (e.ctrlKey && e.code === 'KeyA') { e.preventDefault(); st.sel = new Set(shown.map((_, i) => i)); render(); }
+    else if (e.ctrlKey && e.code === 'KeyA') { e.preventDefault(); st.sel = new Set(shown.map(x => x.p)); paintSel(); }
     else if (e.key === 'Escape' && st.search) clearSearch();
   }
   function menu(x, y) {
-    const sel = [...st.sel].map(i => shown[i]).filter(Boolean), one = sel[0]; if (!one) return;
+    const sel = selected(), one = sel[0]; if (!one) return;
     const m = $('#lmenu', root), canOpen = sel.some(s => s.d ? sel.length === 1 : OPENABLE.has(s.e));
     const isFav = st.fav.includes(one.p);
     m.innerHTML = `<button data-a="open" ${canOpen ? '' : 'disabled'}>${icon('open')}פתיחה</button>${one.d ? `<button data-a="fav">${icon('book_open')}${isFav ? 'הסרה מהמועדפים' : 'הוספה למועדפים'}</button>` : ''}<button data-a="reveal">${icon('folder_open')}הצגה בסייר של Windows</button><button data-a="copy">${icon('copy')}העתקת הנתיב</button>`;
@@ -172,13 +182,13 @@ export function initLibrary(ctx) {
 
   // ----- search
   let timer;
-  function onQuery() { const v = $('#lq', root).value; $('#lqx', root).hidden = !v; clearTimeout(timer); if (!v.trim()) return clearSearch(); timer = setTimeout(runSearch, 450); }
-  function clearSearch() { st.search?.h?.cancel?.(); st.search = null; st.hits = []; $('#lq', root).value = ''; $('#lqx', root).hidden = true; render(); }
+  function onQuery() { const v = $('#lq', root).value; st.q = v; persist(); $('#lqx', root).hidden = !v; clearTimeout(timer); if (!v.trim()) return clearSearch(); timer = setTimeout(runSearch, 450); }
+  function clearSearch() { st.search?.h?.cancel?.(); st.search = null; st.hits = []; st.q = ''; persist(); $('#lq', root).value = ''; $('#lqx', root).hidden = true; render(); }
   async function runSearch() {
     const q = $('#lq', root).value.trim(); if (!q) return clearSearch();
     st.search?.h?.cancel?.(); st.hits = []; const token = {}; st.search = { q, running: true, token };
     const exts = st.filter === 'pdf' ? ['pdf'] : st.filter === 'img' ? [...IMG] : st.filter === 'docs' ? ['pdf', ...IMG] : [];
-    const roots = $('#lscope', root).value === 'all' ? (st.roots?.drives || []).map(d => d.path) : [st.path];
+    const roots = st.scope === 'all' ? (st.roots?.drives || []).map(d => d.path) : [st.path];
     let pending = roots.length;
     for (const r of roots) {
       const h = await S.searchFiles(r, q, exts, false, p => {
@@ -214,5 +224,5 @@ export function initLibrary(ctx) {
     } finally { thumbBusy = false; }
   }
 
-  return { show() { if (!st.path) return; render(); }, focus() { $('#llist', root)?.focus(); }, recent: () => st.recent, search: q => { $('#lq', root).value = q; onQuery(); } };
+  return { show() { if (!st.path) return; render(); }, focus() { $('#llist', root)?.focus(); }, recent: () => st.recent, search: q => { $('#lq', root).value = q; onQuery(); }, setHidden(v) { st.hidden = v; persist(); if (st.path) nav(st.path, false, true); }, clearHistory() { st.recent = []; st.hist = st.hist.slice(-1); st.hi = st.hist.length - 1; persist(); renderTree(); }, hidden: () => st.hidden };
 }

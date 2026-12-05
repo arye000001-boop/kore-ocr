@@ -19,7 +19,8 @@ fn entry(p: &Path, md: &std::fs::Metadata) -> Value {
     let m = md.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
     let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| p.to_string_lossy().to_string());
     let ext = if md.is_dir() { String::new() } else { p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default() };
-    json!({"n": name, "p": p.to_string_lossy(), "d": md.is_dir(), "s": if md.is_dir() { 0 } else { md.len() }, "m": m, "e": ext})
+    let c = md.created().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(m);
+    json!({"n": name, "p": p.to_string_lossy(), "d": md.is_dir(), "s": if md.is_dir() { 0 } else { md.len() }, "m": m, "c": c, "e": ext})
 }
 
 #[tauri::command]
@@ -134,4 +135,11 @@ pub fn fs_search(app: tauri::AppHandle, id: u64, root: String, query: String, ex
 #[tauri::command]
 pub fn fs_search_cancel(id: u64) {
     if let Some(m) = SEARCHES.lock().unwrap().as_ref() { if let Some(f) = m.get(&id) { f.store(true, Ordering::Relaxed); } }
+}
+
+#[tauri::command]
+pub fn open_url(url: String) {
+    if !(url.starts_with("http://") || url.starts_with("https://") || url.starts_with("mailto:")) { return; }
+    #[cfg(windows)]
+    { use std::os::windows::process::CommandExt; let _ = std::process::Command::new("explorer").arg(&url).creation_flags(0x0800_0000).spawn(); }
 }

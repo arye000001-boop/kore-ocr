@@ -257,3 +257,83 @@ kbd{font:12px var(--ui);padding:1px 6px;border-radius:5px;border:1px solid var(-
 .ctxmenu button{display:flex;align-items:center;gap:10px;width:100%;height:34px;border:0;background:none;color:var(--onSurface);font:inherit;text-align:start;padding:0 10px;border-radius:6px;cursor:pointer}
 .ctxmenu button:hover:not(:disabled){background:var(--hover)} .ctxmenu button:disabled{opacity:.4}
 .ctxmenu svg{width:18px;height:18px;color:var(--primary)}
+
+/* ===================== 0.0.9: reader, toolbar, side tabs, settings ===================== */
+/* controls: text is centred vertically at every density */
+.btn,.icon-btn,select,.act,.seg button,.vtabs button,.stabs button,.snav button,input[type=text],input[type=number],input[type=search]{line-height:1.2;padding-block:0}
+.btn,.act,.seg button{display:inline-flex;align-items:center}
+.seg button{justify-content:center}
+.tab .n,.th .no,.lib-tree .lbl span,.details .c{line-height:1.2}
+:root.compact{--h:28px;--cap:34px;--tab:28px} :root.compact body{font-size:13px} :root.compact .tab .n{font-size:12.5px}
+:root.compact .tab,:root.compact .rail-item .lbl,:root.compact .btn,:root.compact select{font-size:13px}
+
+#views{flex:1;position:relative;min-height:0;background:var(--gutter);--pgbg:#fff;--pgfilter:none;--pgblend:normal}
+.dv{position:absolute;inset:0;display:flex} .dv.off{visibility:hidden;pointer-events:none}
+.scroller{flex:1;overflow:auto;background:transparent;outline:0;position:relative}
+.scroller.drag{outline:2px dashed var(--primary);outline-offset:-8px}
+.scroller.region,.scroller.region .pg{cursor:crosshair}
+.pages{display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px;min-width:max-content}
+.pages.sp2{display:grid;grid-template-columns:repeat(2,max-content);justify-content:center;justify-items:center;gap:12px;direction:rtl}
+.pages.sp2.cv>.pg:first-child{grid-column:1/-1;justify-self:center}
+.pg{background:var(--pgbg)} .pg>canvas{filter:var(--pgfilter);mix-blend-mode:var(--pgblend)}
+#empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px}
+.lkl,.hll{position:absolute;inset:0;z-index:3;pointer-events:none}
+.lk{position:absolute;pointer-events:auto;cursor:pointer;border-radius:2px} .lk:hover{background:color-mix(in srgb,var(--primary) 18%,transparent);outline:1px solid var(--primary)}
+.hll{z-index:4} .hll i{position:absolute;background:#ffd54a88;border-radius:2px;mix-blend-mode:multiply;box-shadow:0 0 0 1px #e0a800}
+
+/* toolbar */
+.vbar{flex-wrap:wrap;row-gap:2px;gap:2px 6px}
+.vbar .grp{display:flex;align-items:center;gap:2px;padding-inline:4px;border-inline-end:1px solid var(--outlineVariant)} .vbar .grp:last-child{border:0}
+.vbar .zlab{min-width:58px;padding:0 6px;font-variant-numeric:tabular-nums;justify-content:center}
+.vbar select{min-width:84px}
+.vbar .icon-btn svg{width:20px;height:20px}
+#ocrToggle[aria-pressed=true]{background:var(--primary);color:var(--onPrimary)}
+
+/* side panel tabs */
+#side{display:flex;flex-direction:column}
+.stabs{display:flex;gap:2px;background:var(--surfaceContainer);border-radius:var(--r);padding:2px}
+.stabs button{border:0;background:none;color:var(--onSurfaceVariant);font:inherit;padding:0 10px;height:calc(var(--h) - 6px);border-radius:6px;cursor:pointer}
+.stabs button:hover{background:var(--hover)} .stabs button[aria-selected=true]{background:var(--reader);color:var(--primary);font-weight:600;box-shadow:0 1px 2px #0002}
+#sidehost{flex:1;position:relative;min-height:0}
+.sd{position:absolute;inset:0} .sd.off{display:none}
+.pane{position:absolute;inset:0;overflow:auto;outline:0}
+.pane.thumbs{padding:var(--s3);display:flex;flex-direction:column;gap:var(--s3)}
+.pane.outline ul{list-style:none;margin:0;padding:6px 4px}
+.oi{display:flex;align-items:center;gap:2px;min-height:30px;border-radius:6px;cursor:pointer;padding-inline-end:6px} .oi:hover{background:var(--hover)}
+.oi .exp{width:22px;height:22px;border:0;background:none;color:var(--onSurfaceVariant);display:grid;place-items:center;padding:0;border-radius:4px;flex:none;cursor:pointer}
+.oi .exp svg{width:14px;height:14px;transition:transform .12s} .oi.open>.exp svg{transform:rotate(-90deg)}
+.oi .ot{flex:1;font-size:13.5px;line-height:1.35;padding:3px 0}
+.pad{padding:var(--s4)}
+#searchBox{padding:var(--s2) var(--s3);border-bottom:1px solid var(--outlineVariant)}
+.sbar{display:flex;gap:4px;align-items:center}
+.sbar input{flex:1;height:var(--h);border:1px solid var(--outlineVariant);border-radius:var(--r);background:var(--reader);color:var(--onSurface);padding:0 10px;font:inherit;min-width:0}
+.sinfo{font-size:12px;padding:4px 2px 0}
+.hit{display:block;width:100%;text-align:start;border:0;background:none;color:var(--onSurface);font:inherit;padding:8px 10px;border-radius:6px;cursor:pointer;border-bottom:1px solid var(--outlineVariant)}
+.hit:hover{background:var(--hover)} .hit b{display:block;font-size:12px;color:var(--primary);margin-bottom:2px} .hit span{font-size:13px;color:var(--onSurfaceVariant);display:block;line-height:1.4}
+.ctxmenu .sep{height:1px;background:var(--outlineVariant);margin:4px 2px} .ctxmenu button[aria-checked=true]{background:var(--secondaryContainer);color:var(--onSecondaryContainer)}
+.ctxmenu .sw3{display:inline-block;width:16px;height:16px;border-radius:50%;border:1px solid #8886;flex:none}
+#zmenu,#pcmenu{position:absolute;inset:auto auto auto auto;top:46px;inset-inline-start:80px}
+body.fs #titlebar,body.fs #rail,body.fs #status{display:none}
+
+/* ===================== settings (Otzaria-style): categories + cards ===================== */
+#drawer{width:min(780px,94vw)}
+.dwrap{flex:1;display:flex;min-height:0}
+.snav{width:176px;flex:none;display:flex;flex-direction:column;gap:2px;padding:var(--s3) var(--s2);background:var(--panel);border-inline-end:1px solid var(--outlineVariant);overflow:auto}
+.snav button{display:flex;align-items:center;gap:10px;height:calc(var(--h) + 6px);border:0;background:none;color:var(--onSurface);font:inherit;padding:0 var(--s3);border-radius:calc(var(--h) / 2 + 3px);cursor:pointer;text-align:start}
+.snav button svg{width:20px;height:20px;color:var(--onSurfaceVariant)} .snav button:hover{background:var(--hover)}
+.snav button[aria-selected=true]{background:var(--secondaryContainer);color:var(--onSecondaryContainer);font-weight:600} .snav button[aria-selected=true] svg{color:inherit}
+.spages{flex:1;overflow:auto;padding:var(--s3) var(--s5) var(--s5)}
+.spage h2{margin:var(--s2) 0 var(--s3);font-size:20px;font-weight:600} .spage h3{margin:var(--s5) 0 var(--s2);font-size:13px;color:var(--primary);font-weight:600}
+.scard{background:var(--surfaceContainerLow);border-radius:12px;padding:4px var(--s4);border:1px solid var(--outlineVariant)}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:var(--s4);padding:var(--s3) 0;border-top:1px solid var(--outlineVariant)} .srow:first-child{border-top:0}
+.srow.col{flex-direction:column;align-items:stretch}
+.srow .st{font-size:15px} .srow .ss{font-size:12.5px;color:var(--onSurfaceVariant);margin-top:2px;line-height:1.4}
+.srow select{min-width:170px}
+.switch{position:relative;display:inline-block;width:46px;height:26px;flex:none} .switch input{opacity:0;width:100%;height:100%;margin:0;position:absolute;inset:0;cursor:pointer;z-index:1}
+.switch span{position:absolute;inset:0;border-radius:13px;background:var(--surfaceContainerHighest);border:2px solid var(--outline);transition:.15s}
+.switch span::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:16px;height:16px;border-radius:50%;background:var(--outline);transition:.15s}
+.switch input:checked+span{background:var(--primary);border-color:var(--primary)} .switch input:checked+span::after{inset-inline-start:23px;width:20px;height:20px;top:1px;background:var(--onPrimary)}
+.switch input:focus-visible+span{outline:2px solid var(--primary);outline-offset:2px}
+.about{text-align:center;padding:var(--s5);display:flex;flex-direction:column;align-items:center;gap:var(--s2)}
+.details .hdr,.details .row{grid-template-columns:minmax(200px,1fr) 128px 128px 70px 80px}
+@media(max-width:900px){.snav{width:60px}.snav button{justify-content:center;font-size:0}.snav button svg{margin:0}}

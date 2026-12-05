@@ -43,3 +43,9 @@ export async function onFileDrop(cb, onOver) {
 export const fileName = p => String(p).split(/[\\/]/).pop();
 export const fileExt = p => (fileName(p).match(/\.([^.]+)$/) || [, ''])[1].toLowerCase();
 export const mimeOf = p => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', tif: 'image/tiff', tiff: 'image/tiff', bmp: 'image/bmp', webp: 'image/webp' })[fileExt(p)] || '';
+
+export const fileUrl = path => 'http://kfile.localhost/' + encodeURIComponent(path);
+export const openUrl = url => { try { native ? inv('open_url', { url }) : window.open(url, '_blank'); } catch {} };
+export const listFonts = () => native ? inv('list_fonts') : Promise.resolve([]);
+export const trimPool = () => native ? inv('ocr_trim') : Promise.resolve(0);
+export const storeClear = prefix => native ? inv('store_clear', { prefix }) : Promise.resolve(0);

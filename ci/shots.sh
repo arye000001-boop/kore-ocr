@@ -1,7 +1,8 @@
 set +x
-pip install -q pillow websocket-client rapidfuzz
+pip install -q pillow websocket-client rapidfuzz psutil reportlab
 python ci/sample.py
 python ci/fetch_rashi.py
+python ci/make_pdfs.py
 mkdir -p /tmp/shots
 python ci/e2e.py dist/KoreOCR "$(cygpath -m /tmp/shots)"
 cd /tmp/shots && git init -q -b ci-shots && git config user.name ci && git config user.email ci@users.noreply.github.com

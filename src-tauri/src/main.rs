@@ -2,15 +2,14 @@
 
 mod fs;
 mod oneocr;
+mod sysx;
 
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 
-fn exe_dir() -> PathBuf {
-    std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf())).unwrap_or_default()
-}
+fn exe_dir() -> PathBuf { sysx::exe_dir() }
 
 fn find_tesseract() -> Option<PathBuf> {
     let d = exe_dir();
@@ -31,7 +30,7 @@ static POOL: Mutex<Vec<Arc<Mutex<oneocr::OneOcr>>>> = Mutex::new(Vec::new());
 
 fn pool_max() -> usize {
     std::env::var("KORE_POOL").ok().and_then(|v| v.parse().ok())
-        .unwrap_or_else(|| (std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2) / 2).clamp(1, 3))
+        .unwrap_or_else(|| (std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2) / 3).clamp(1, 3))
 }
 
 fn with_oneocr<T>(f: impl FnOnce(&oneocr::OneOcr) -> Result<T, String>) -> Result<T, String> {
@@ -70,6 +69,14 @@ fn detect_engines() -> Value {
 #[tauri::command]
 async fn engine_check() -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(|| with_oneocr(|o| Ok(o.how.clone()))).await.map_err(|e| e.to_string())?
+}
+
+/// After a parallel run: keep one engine instance, release the rest (memory).
+#[tauri::command]
+fn ocr_trim() -> usize {
+    let mut p = POOL.lock().unwrap(); let n = p.len();
+    if n > 1 { let keep: Vec<_> = p.drain(1..).collect(); drop(p); drop(keep); }
+    n
 }
 
 // External models: any *.traineddata dropped into <exe dir>/models appears in the model list.
@@ -213,6 +220,12 @@ fn store_write(key: String, text: String) -> Result<(), String> {
     std::fs::rename(&tmp, &p).map_err(|e| e.to_string())
 }
 #[tauri::command]
+fn store_clear(prefix: String) -> usize {
+    let Some(d) = portable_dir().map(|d| d.join("store")) else { return 0 }; let mut n = 0;
+    if let Ok(rd) = std::fs::read_dir(d) { for e in rd.flatten() { if e.file_name().to_string_lossy().starts_with(&prefix) && std::fs::remove_file(e.path()).is_ok() { n += 1; } } }
+    n
+}
+#[tauri::command]
 fn store_delete(key: String) { if let Some(p) = store_path(&key) { let _ = std::fs::remove_file(p); } }
 
 /// Files passed on the command line / "open with".
@@ -257,22 +270,48 @@ fn main() {
                 None => { b = b.status(404); b.body(Vec::new()).unwrap() }
             }
         })
+        .register_uri_scheme_protocol("kfile", |_ctx, req| sysx::kfile(&req))
+        .on_window_event(|window, event| {
+            use tauri::WindowEvent as E;
+            match event {
+                E::Moved(_) | E::Resized(_) => {
+                    let max = window.is_maximized().unwrap_or(false);
+                    let min = window.is_minimized().unwrap_or(false);
+                    if !min && !window.is_fullscreen().unwrap_or(false) {
+                        let mut w = sysx::WIN.lock().unwrap();
+                        w.max = max;
+                        if !max { if let (Ok(p), Ok(s)) = (window.outer_position(), window.outer_size()) { w.x = p.x; w.y = p.y; w.w = s.width; w.h = s.height; w.set = true; } }
+                    }
+                    drop(()); sysx::win_save_throttled();
+                }
+                E::CloseRequested { .. } | E::Destroyed => sysx::win_save(),
+                _ => {}
+            }
+        })
         .setup(|app| {
             let mut w = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
                 .title("Kore OCR")
                 .inner_size(1240.0, 800.0)
                 .min_inner_size(820.0, 520.0)
+                .visible(false)
                 .decorations(false);
             if let Ok(i) = tauri::image::Image::from_bytes(include_bytes!("../icons/icon.png")) { w = w.icon(i)?; }
             if let Some(d) = portable_dir() { w = w.data_directory(d); }
             // test builds: expose the page over the DevTools protocol so CI can drive the real app
             if let Ok(port) = std::env::var("KORE_DEBUG_PORT") { w = w.additional_browser_args(&format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={} --remote-allow-origins=*", port)); }
-            w.build()?;
+            let win = w.build()?;
+            // restore the size / position / maximised state of the last session (if it is still on a connected screen)
+            if let Some(st) = sysx::win_load() {
+                let on_screen = win.available_monitors().map(|ms| ms.iter().any(|m| { let (p, s) = (m.position(), m.size()); st.x + 120 < p.x + s.width as i32 && st.x + st.w as i32 - 120 > p.x && st.y >= p.y - 20 && st.y + 60 < p.y + s.height as i32 })).unwrap_or(true);
+                if on_screen { let _ = win.set_size(tauri::PhysicalSize::new(st.w, st.h)); let _ = win.set_position(tauri::PhysicalPosition::new(st.x, st.y)); *sysx::WIN.lock().unwrap() = st.clone(); }
+                if st.max { let _ = win.maximize(); }
+            }
+            let _ = win.show();
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            detect_engines, engine_check, list_models, ocr_cli, store_read, store_write, store_delete, launch_args,
-            fs::fs_roots, fs::fs_list, fs::fs_read, fs::fs_stat, fs::fs_reveal, fs::pick_files, fs::pick_folder, fs::pick_save, fs::fs_write, fs::fs_search, fs::fs_search_cancel
+            detect_engines, engine_check, ocr_trim, list_models, ocr_cli, store_read, store_write, store_delete, store_clear, launch_args,
+            fs::fs_roots, fs::fs_list, fs::fs_read, fs::fs_stat, fs::fs_reveal, fs::pick_files, fs::pick_folder, fs::pick_save, fs::fs_write, fs::fs_search, fs::fs_search_cancel, fs::open_url, sysx::list_fonts
         ])
         .build(tauri::generate_context!())
         .expect("failed to start");

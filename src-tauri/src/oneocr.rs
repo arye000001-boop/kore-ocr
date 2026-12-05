@@ -30,7 +30,19 @@ pub struct OneOcr {
     lib: Library,
     pipeline: P,
     opts: P,
+    init: P,
     pub how: String,
+}
+impl Drop for OneOcr {
+    // give the model memory back (used when extra parallel instances are trimmed)
+    fn drop(&mut self) {
+        unsafe {
+            let rel = |name: &[u8], h: P| { if !h.is_null() { if let Ok(f) = self.lib.get::<FRel>(name) { (*f)(h); } } };
+            rel(b"ReleaseOcrProcessOptions\0", self.opts);
+            rel(b"ReleaseOcrPipeline\0", self.pipeline);
+            rel(b"ReleaseOcrInitOptions\0", self.init);
+        }
+    }
 }
 unsafe impl Send for OneOcr {}
 
@@ -123,7 +135,7 @@ impl OneOcr {
         if rc != 0 { return Err(format!("{}: CreateOcrPipeline returned {}", how, rc)); }
         chk(popt(&mut po), "CreateOcrProcessOptions")?;
         chk(maxl(po, 1000), "SetMaxRecognitionLineCount")?;
-        Ok(OneOcr { _ort: ort, lib, pipeline: pl, opts: po, how: how.to_string() })
+        Ok(OneOcr { _ort: ort, lib, pipeline: pl, opts: po, init: o, how: how.to_string() })
     }
 
     /// {lines:[{text,conf,box:[x0,y0,x1,y1],words:[{t,c,b:[x0,y0,x1,y1]}]}]}, conf 0..100
