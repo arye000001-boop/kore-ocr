@@ -280,7 +280,7 @@ fn main() {
                     if !min && !window.is_fullscreen().unwrap_or(false) {
                         let mut w = sysx::WIN.lock().unwrap();
                         w.max = max;
-                        if !max { if let (Ok(p), Ok(s)) = (window.outer_position(), window.outer_size()) { w.x = p.x; w.y = p.y; w.w = s.width; w.h = s.height; w.set = true; } }
+                        if !max { if let (Ok(p), Ok(s)) = (window.outer_position(), window.inner_size()) { w.x = p.x; w.y = p.y; w.w = s.width; w.h = s.height; w.set = true; } }
                     }
                     drop(()); sysx::win_save_throttled();
                 }

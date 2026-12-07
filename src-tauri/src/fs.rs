@@ -110,7 +110,7 @@ pub fn fs_search(app: tauri::AppHandle, id: u64, root: String, query: String, ex
         let (mut batch, mut scanned, mut total) = (vec![], 0u64, 0usize);
         let user_scan = !root.to_lowercase().contains("appdata");
         while let Some(dir) = stack.pop() {
-            if flag.load(Ordering::Relaxed) || total >= 5000 { break; }
+            if flag.load(Ordering::Relaxed) || total >= 1500 { break; }
             let Ok(rd) = std::fs::read_dir(&dir) else { continue };
             for e in rd.flatten() {
                 let Ok(md) = e.metadata() else { continue };

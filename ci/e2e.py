@@ -167,6 +167,65 @@ def _():
     app.ev("__kore.cfg.dens='compact'; __kore.applyTheme(); 1"); time.sleep(1); app.shot("10-compact")
     say("[compact] text vertical centring offsets (px, should be ~0):", app.ev("(()=>{const out=[];for(const sel of ['.tab .n','#zLab','#runAll .at','.act.primary','#ovToggle','select#engine','.seg button','.rail-item .lbl']){const e=document.querySelector(sel);if(!e)continue;const r=document.createRange();r.selectNodeContents(e);const tb=r.getBoundingClientRect(),eb=(e.closest('button,select,.tab')||e).getBoundingClientRect();if(!tb.height||!eb.height)continue;out.push(sel+':'+Math.round(((tb.top+tb.bottom)/2-(eb.top+eb.bottom)/2)*10)/10)}return out.join(' ')})()"))
     app.ev("__kore.cfg.dens='normal'; __kore.applyTheme(); 1")
+NOBLACK = "(()=>{const out={black:0,zero:0,total:0};for(const c of document.querySelectorAll('.dv:not(.off) .pg>canvas')){out.total++;if(!c.width){out.zero++;continue}const g=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let lit=0;for(let i=0;i<g.length;i+=997*4)if(g[i]>40)lit++;if(!lit)out.black++}return JSON.stringify(out)})()"
+@step("black-pages")
+def _():
+    app.ev(f"__kore.openPaths([{json.dumps(SP('big.pdf'))}])"); app.wait("__kore.getDoc().name==='big.pdf'&&__kore.getDoc().loaded", 60); time.sleep(2)
+    for k in range(40):
+        app.ev("window.dispatchEvent(new Event('focus'))"); app.ev(f"__kore.V.goTo(__kore.getDoc(), {random.randint(0, 239)})"); time.sleep(0.08)
+        if k % 7 == 0: app.ev("__kore.V.setZoom(__kore.getDoc(), __kore.getDoc().zoom*1.1)")
+    time.sleep(4); say("[black pages after 40 forced refreshes + jumps + zooms]", app.ev(NOBLACK))
+@step("position-and-tabs")
+def _():
+    app.ev("document.querySelector('.tab[title$=\"big.pdf\"]').click()"); time.sleep(1.5)
+    app.ev("__kore.V.setFit(__kore.getDoc(),'width'); __kore.V.goTo(__kore.getDoc(), 149); 1"); time.sleep(2)
+    a0 = app.ev("JSON.stringify(__kore.getDoc().v.anchor)"); p0 = app.ev("document.querySelector('#pageIn').value")
+    app.ev("document.querySelectorAll('.dv:not(.off) .pg>canvas').forEach(c=>c.__t='keep'); 1")
+    for k in range(8):
+        app.ev("document.querySelector('.tab:nth-child(1)').click()"); time.sleep(.5)
+        if k == 3: app.ev("__kore.setOcr()"); time.sleep(.5)
+        app.ev("document.querySelector('.tab[title$=\"big.pdf\"]').click()"); time.sleep(.6)
+    app.ev("__kore.setOcr(false)"); time.sleep(1.5)
+    say("[position across 8 tab switches + panel toggles] page before/after:", p0, app.ev("document.querySelector('#pageIn').value"), "| anchor:", a0, "->", app.ev("JSON.stringify(__kore.getDoc().v.anchor)"), "| canvases kept:", app.ev("[...document.querySelectorAll('.dv:not(.off) .pg>canvas')].filter(c=>c.__t==='keep').length"), "/", app.ev("document.querySelectorAll('.dv:not(.off) .pg>canvas').length"))
+@step("edge-to-edge")
+def _():
+    say("[fit width edge to edge]", app.ev("(()=>{const s=__kore.getDoc().v.sc,p=document.querySelector('.dv:not(.off) .pg');return JSON.stringify({scroller:s.clientWidth,page:p.offsetWidth,scrollbarWidth:getComputedStyle(s).scrollbarWidth,overlayBar:!!s._osb,nativeBarPx:s.offsetWidth-s.clientWidth})})()"))
+    app.ev("(()=>{const b=__kore.getDoc().v.sc._osb;return 1})()"); app.shot("14-edge-to-edge")
+@step("toolbar-widths")
+def _():
+    for w in (1300, 1000, 820):
+        app.ev(f"(async()=>{{const x=__TAURI__.window.getCurrentWindow();await x.setSize(new __TAURI__.dpi.PhysicalSize({w},760));return 1}})()"); time.sleep(1.2)
+        for ocr in (False, True):
+            app.ev(f"__kore.setOcr({'true' if ocr else 'false'})"); time.sleep(1)
+            say(f"[toolbar width={w} ocr_panel={ocr}] height:", app.ev("document.querySelector('#vbar').offsetHeight"), "| overflow:", app.ev("document.querySelector('#vbar').scrollWidth>document.querySelector('#vbar').clientWidth+1"), "| in more menu:", app.ev("(document.querySelector('#vbar')._gone||[]).length"))
+        if w == 820: app.shot("15-toolbar-820-ocr")
+    app.ev("__kore.setOcr(false); (async()=>{const x=__TAURI__.window.getCurrentWindow();await x.setSize(new __TAURI__.dpi.PhysicalSize(1180,740));return 1})()"); time.sleep(1.2)
+@step("links-two-producers")
+def _():
+    for name in ("links.pdf", "links2.pdf"):
+        app.ev(f"__kore.openPaths([{json.dumps(SP(name))}])"); app.wait(f"__kore.getDoc().name==='{name}'&&document.querySelectorAll('.dv:not(.off) .pg>canvas').length>=1", 40); time.sleep(2.5)
+        n = app.ev("document.querySelectorAll('.dv:not(.off) .pg:first-child .lk').length"); res = []
+        for k in range(int(n or 0)):
+            app.ev("__kore.V.goTo(__kore.getDoc(),0)"); time.sleep(.6)
+            app.ev(f"[...document.querySelectorAll('.dv:not(.off) .pg:first-child .lk')][{k}].click()"); time.sleep(1.8)
+            res.append(f"link{k}->page {app.ev('document.querySelector(\"#pageIn\").value')}")
+        say(f"[{name}] link areas on page 1: {n} |", "; ".join(res), "| toast:", app.ev("document.querySelector('#toast').textContent")[:60])
+        app.ev("document.querySelector('.stabs [data-t=outline]').click()"); time.sleep(2); k = app.ev("document.querySelectorAll('.sd:not(.off) .outline .oi').length")
+        app.ev("document.querySelectorAll('.sd:not(.off) .outline .oi')[2].querySelector('.ot').click()"); time.sleep(1.8)
+        say(f"[{name}] outline items: {k} | click 3rd -> page", app.ev("document.querySelector('#pageIn').value"), "(expected 3)")
+@step("badge")
+def _(): say("[clean UI] 'זוהה' badges present:", app.ev("document.querySelectorAll('.badge').length"), "| thumbs with check:", app.ev("document.querySelectorAll('.th.done').length"))
+@step("library-stability")
+def _():
+    app.ev("document.querySelector('[data-screen=library]').click()"); time.sleep(1.5)
+    say("[library: reader canvases released] canvases in DOM:", app.ev("document.querySelectorAll('.pg>canvas').length"), "| rss:", app.rss())
+    app.ev("(()=>{const s=document.querySelector('#lscope'); s.value='all'; s.dispatchEvent(new Event('change'));const q=document.querySelector('#lq'); q.value='pdf'; q.dispatchEvent(new Event('input'))})()"); time.sleep(3)
+    names = lambda: app.ev("[...document.querySelectorAll('#llist .row .t')].slice(0,12).map(x=>x.textContent).join('|')")
+    n1 = names(); time.sleep(2.5); n2 = names()
+    say("[library: first rows while the search streams] unchanged:", n1 == n2, "| rows:", app.ev("document.querySelectorAll('#llist .row').length"), "| status:", app.ev("document.querySelector('#lstat').textContent"))
+    time.sleep(6); say("[library after long search] rss:", app.rss(), "| rows in DOM:", app.ev("document.querySelectorAll('#llist .row').length"))
+    app.ev("document.querySelector('#lqx').click()"); app.ev("(()=>{const s=document.querySelector('#lscope'); s.value='here'; s.dispatchEvent(new Event('change'))})()"); time.sleep(1)
+    app.ev("document.querySelector('[data-screen=ocr]').click()"); time.sleep(2)
 @step("library")
 def _():
     app.ev("document.querySelector('[data-screen=library]').click()"); time.sleep(1.5)

@@ -29,3 +29,16 @@ for i in range(1, 9):
         c.drawString(60, 600, "External link"); c.linkURL("https://example.com", (55, 592, 200, 616), relative=0)
     c.showPage()
 c.save(); print("links.pdf ok")
+
+# second producer: explicit destinations written by pypdf (a different encoding than reportlab's named destinations)
+import io
+from pypdf import PdfReader, PdfWriter
+from pypdf.annotations import Link
+from pypdf.generic import Fit
+base = PdfReader("ci/docs/links.pdf"); w = PdfWriter()
+for pg in base.pages: w.add_page(pg)
+for pg in range(8): w._root_object.pop("/Outlines", None)
+w.add_annotation(page_number=0, annotation=Link(rect=(55, 560, 220, 584), target_page_index=6, fit=Fit.xyz(left=0, top=700, zoom=0)))
+w.add_annotation(page_number=0, annotation=Link(rect=(55, 520, 220, 544), target_page_index=2, fit=Fit.fit()))
+for i in range(8): w.add_outline_item(f"Section {i + 1}", i)
+w.write("ci/docs/links2.pdf"); print("links2.pdf ok")

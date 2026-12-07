@@ -1,6 +1,7 @@
 // Library: a small real file explorer (tree, details/grid view, history, sorting, selection, keyboard) plus streaming file search.
 import { ICONS } from './icons.js';
 import * as S from './sys.js';
+import { overlay } from './scrollbar.js';
 const $ = (s, r = document) => r.querySelector(s);
 const icon = n => `<svg viewBox="0 0 20 20" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 const OPENABLE = new Set(['pdf', 'png', 'jpg', 'jpeg', 'tif', 'tiff', 'bmp', 'webp']);
@@ -17,7 +18,7 @@ export function initLibrary(ctx) {
   const root = ctx.root;
   const st = { path: '', hist: [], hi: -1, entries: [], sel: new Set(), last: '', scope: 'here', q: '', hidden: false, view: 'details', sort: ['n', 1], filter: 'docs', search: null, hits: [], fav: [], recent: [], roots: null, hidden: false };
   S.storeGet('lib').then(v => { if (v) { Object.assign(st, { view: v.view || 'details', filter: v.filter || 'docs', fav: v.fav || [], recent: v.recent || [], sort: v.sort || ['n', 1], scope: v.scope || 'here', hidden: !!v.hidden }); st.start = v.path; st.q = v.q || ''; } build(); init(); });
-  const persist = () => S.storeSet('lib', { view: st.view, filter: st.filter, fav: st.fav, recent: st.recent.slice(0, 40), sort: st.sort, path: st.path, scope: st.scope, hidden: st.hidden, q: st.q });
+  const persist = () => S.storeSet('lib', { view: st.view, filter: st.filter, fav: st.fav, recent: st.recent.slice(0, 40), sort: st.sort, path: st.path, scope: st.scope, hidden: st.hidden });
 
   function build() {
     root.innerHTML = `
@@ -56,16 +57,15 @@ export function initLibrary(ctx) {
     $('#llist', root).addEventListener('contextmenu', e => { e.preventDefault(); const r = e.target.closest('[data-i]'); if (r) { const it = shown[+r.dataset.i]; if (it && !st.sel.has(it.p)) { st.sel = new Set([it.p]); st.last = it.p; paintSel(); } menu(e.clientX, e.clientY); } });
     $('#llist', root).addEventListener('scroll', lazyThumbs, { passive: true });
     document.addEventListener('click', () => { $('#lmenu', root).hidden = true; });
-    $('#ltree', root).addEventListener('click', onTree);
+    $('#ltree', root).addEventListener('click', onTree); overlay($('#llist', root)); overlay($('#ltree', root));
     root.addEventListener('keydown', e => { if (e.ctrlKey && e.code === 'KeyL') { e.preventDefault(); $('#lpath', root).select(); } if (e.ctrlKey && e.code === 'KeyF') { e.preventDefault(); $('#lq', root).focus(); } });
   }
 
   async function init() {
     try { st.roots = await S.fsRoots(); } catch { st.roots = { drives: [], places: [] }; }
     renderTree();
-    if (st.q) { $('#lq', root).value = st.q; $('#lqx', root).hidden = false; }
     const start = st.start || (st.roots.places[0] && st.roots.places[0].path) || (st.roots.drives[0] && st.roots.drives[0].path) || '';
-    if (start) { await nav(start, true); if (st.q) runSearch(); } else { $('#lstat', root).textContent = 'אין גישה למערכת הקבצים (מצב דפדפן)'; }
+    if (start) { await nav(start, true); } else { $('#lstat', root).textContent = 'אין גישה למערכת הקבצים (מצב דפדפן)'; }
   }
 
   // ----- navigation
@@ -92,17 +92,18 @@ export function initLibrary(ctx) {
   const passes = e => st.filter === 'all' || e.d || (st.filter === 'pdf' ? e.e === 'pdf' : st.filter === 'img' ? IMG.has(e.e) : (e.e === 'pdf' || IMG.has(e.e)));
   function list() {
     const base = st.search ? st.hits : st.entries.filter(passes);
+    if (st.search && !st.userSort) return base.slice(0, 1500);
     const [k, dir] = st.sort, cmp = (a, b) => k === 'n' ? a.n.localeCompare(b.n, 'he', { numeric: true, sensitivity: 'base' }) : k === 'm' ? a.m - b.m : k === 'c' ? (a.c || 0) - (b.c || 0) : k === 's' ? a.s - b.s : typeOf(a).localeCompare(typeOf(b), 'he');
-    return base.slice().sort((a, b) => (b.d - a.d) || cmp(a, b) * dir);
+    return base.slice(0, 3000).sort((a, b) => (b.d - a.d) || cmp(a, b) * dir);
   }
   let shown = [];
   function render() {
-    shown = list(); const el = $('#llist', root);
+    shown = list(); const el = $('#llist', root), keepTop = el.scrollTop;
     $('#lback', root).disabled = st.hi <= 0; $('#lfwd', root).disabled = st.hi >= st.hist.length - 1; $('#lup', root).disabled = !st.parent;
     $('#lview', root).innerHTML = icon(st.view === 'details' ? 'grid' : 'list'); $('#lview', root).title = st.view === 'details' ? 'מעבר לתצוגת סמלים' : 'מעבר לתצוגת פירוט';
     const nd = shown.filter(e => e.d).length, nf = shown.length - nd;
     $('#lstat', root).textContent = st.search ? `חיפוש: ${shown.length} תוצאות${st.search.running ? ' · סורק…' : ''}` : `${nd} תיקיות · ${nf} קבצים`;
-    if (!shown.length) { el.innerHTML = `<div class="lib-empty">${st.search ? (st.search.running ? 'מחפש…' : 'לא נמצאו קבצים') : 'התיקייה ריקה (או שאין בה קבצים מהסוג שנבחר)'}</div>`; return; }
+    if (!shown.length) { el.scrollTop = 0; el.innerHTML = `<div class="lib-empty">${st.search ? (st.search.running ? 'מחפש…' : 'לא נמצאו קבצים') : 'התיקייה ריקה (או שאין בה קבצים מהסוג שנבחר)'}</div>`; return; }
     const sel = e => st.sel.has(e.p) ? ' sel' : '';
     if (st.view === 'details') {
       const th = (k, t) => `<span class="h" data-k="${k}" role="columnheader">${t}${st.sort[0] === k ? (st.sort[1] > 0 ? ' ▲' : ' ▼') : ''}</span>`;
@@ -113,9 +114,10 @@ export function initLibrary(ctx) {
       el.innerHTML = shown.map((e, i) => `<div class="tile${sel(e)}" data-i="${i}" role="option" aria-selected="${st.sel.has(e.p)}"><div class="th">${e.d ? `<i class="big dir">${icon('folder')}</i>` : `<canvas data-t="${i}"></canvas><i class="big">${icon(iconOf(e))}</i>`}</div><div class="t" dir="auto" title="${esc(e.n)}">${esc(e.n)}</div></div>`).join('');
       lazyThumbs();
     }
+    el.scrollTop = keepTop;
   }
   $('#llist', root)?.addEventListener?.('x', () => {});
-  root.addEventListener('click', e => { const h = e.target.closest('.h'); if (!h) return; const k = h.dataset.k; st.sort = [k, st.sort[0] === k ? -st.sort[1] : 1]; persist(); render(); });
+  root.addEventListener('click', e => { const h = e.target.closest('.h'); if (!h) return; st.userSort = true; const k = h.dataset.k; st.sort = [k, st.sort[0] === k ? -st.sort[1] : 1]; persist(); render(); });
 
   // ----- selection / keyboard (selection is kept by path and updated in place, so double-click and highlight stay stable)
   const rowEls = () => [...root.querySelectorAll('#llist [data-i]')];
@@ -181,20 +183,21 @@ export function initLibrary(ctx) {
   }
 
   // ----- search
+  let rT = 0; function scheduleRender(now) { if (now) { clearTimeout(rT); rT = 0; render(); return; } if (!rT) rT = setTimeout(() => { rT = 0; render(); }, 450); }
   let timer;
   function onQuery() { const v = $('#lq', root).value; st.q = v; persist(); $('#lqx', root).hidden = !v; clearTimeout(timer); if (!v.trim()) return clearSearch(); timer = setTimeout(runSearch, 450); }
   function clearSearch() { st.search?.h?.cancel?.(); st.search = null; st.hits = []; st.q = ''; persist(); $('#lq', root).value = ''; $('#lqx', root).hidden = true; render(); }
   async function runSearch() {
     const q = $('#lq', root).value.trim(); if (!q) return clearSearch();
-    st.search?.h?.cancel?.(); st.hits = []; const token = {}; st.search = { q, running: true, token };
+    st.search?.h?.cancel?.(); st.hits = []; const token = {}; st.userSort = false; st.search = { q, running: true, token };
     const exts = st.filter === 'pdf' ? ['pdf'] : st.filter === 'img' ? [...IMG] : st.filter === 'docs' ? ['pdf', ...IMG] : [];
     const roots = st.scope === 'all' ? (st.roots?.drives || []).map(d => d.path) : [st.path];
     let pending = roots.length;
     for (const r of roots) {
       const h = await S.searchFiles(r, q, exts, false, p => {
         if (st.search?.token !== token) return;
-        st.hits.push(...p.hits); if (p.done && --pending <= 0) st.search.running = false;
-        render();
+        if (st.hits.length < 1500) st.hits.push(...p.hits); if (p.done && --pending <= 0) st.search.running = false;
+        scheduleRender(p.done);
       });
       st.search.h = { cancel: () => h.cancel() };
     }
@@ -213,10 +216,10 @@ export function initLibrary(ctx) {
         let url = thumbCache.get(e.p);
         if (!url) {
           try {
-            const bytes = await S.readFile(e.p), tmp = document.createElement('canvas');
-            if (e.e === 'pdf') { const lib = await ctx.getPdfLib(), pdf = await lib.getDocument({ data: bytes }).promise, pg = await pdf.getPage(1), vp = pg.getViewport({ scale: 1 }), k = 220 / vp.width; tmp.width = 220; tmp.height = Math.round(vp.height * k); await pg.render({ canvasContext: tmp.getContext('2d'), viewport: pg.getViewport({ scale: k }) }).promise; pdf.destroy(); }
-            else { const bm = await createImageBitmap(new Blob([bytes])); const k = 220 / bm.width; tmp.width = 220; tmp.height = Math.round(bm.height * k); tmp.getContext('2d').drawImage(bm, 0, 0, tmp.width, tmp.height); bm.close(); }
-            url = tmp.toDataURL('image/jpeg', .7); thumbCache.set(e.p, url);
+            const tmp = document.createElement('canvas');
+            if (e.e === 'pdf') { const lib = await ctx.getPdfLib(), pdf = await lib.getDocument(S.native ? { url: S.fileUrl(e.p), rangeChunkSize: 1 << 18, disableAutoFetch: true } : { data: await S.readFile(e.p) }).promise, pg = await pdf.getPage(1), vp = pg.getViewport({ scale: 1 }), k = 220 / vp.width; tmp.width = 220; tmp.height = Math.round(vp.height * k); await pg.render({ canvasContext: tmp.getContext('2d'), viewport: pg.getViewport({ scale: k }) }).promise; pdf.destroy(); }
+            else { const bm = await createImageBitmap(new Blob([await S.readFile(e.p)])); const k = 220 / bm.width; tmp.width = 220; tmp.height = Math.round(bm.height * k); tmp.getContext('2d').drawImage(bm, 0, 0, tmp.width, tmp.height); bm.close(); }
+            url = tmp.toDataURL('image/jpeg', .7); tmp.width = 0; thumbCache.set(e.p, url); if (thumbCache.size > 120) thumbCache.delete(thumbCache.keys().next().value);
           } catch { continue; }
         }
         const im = new Image(); im.onload = () => { c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); c.parentElement.querySelector('.big')?.remove(); }; im.src = url;

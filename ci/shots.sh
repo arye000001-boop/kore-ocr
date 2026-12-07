@@ -1,5 +1,5 @@
 set +x
-pip install -q pillow websocket-client rapidfuzz psutil reportlab
+pip install -q pillow websocket-client rapidfuzz psutil reportlab pypdf
 python ci/sample.py
 python ci/fetch_rashi.py
 python ci/make_pdfs.py

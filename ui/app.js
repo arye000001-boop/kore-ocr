@@ -100,8 +100,8 @@ let posMap = {}, posT;
 const posKey = d => d.path || (d.srcs.length === 1 && d.srcs[0].path) || null;
 function savePos(d) {
   const k = d && cfg.remember && d.loaded && d.v && posKey(d); if (!k) return;
-  const i = d.page, top = d.v.tops[i] || 0, h = d.v.pgs[i]?.offsetHeight || 1;
-  posMap[k] = { page: i, f: Math.max(0, Math.min(1, (d.v.sc.scrollTop - top) / h)), zoom: d.zoom, fit: d.fit, spread: d.spread, t: Date.now() };
+  const a = d.v.anchor || { i: d.page, f: 0 };
+  posMap[k] = { page: a.i, f: a.f, zoom: d.zoom, fit: d.fit, spread: d.spread, t: Date.now() };
   clearTimeout(posT); posT = setTimeout(flushPos, 1500);
 }
 function flushPos() {
@@ -114,6 +114,7 @@ function ensureView(d) {
   V.mount(d, $('#views'), $('#sidehost'), icon);
   d.v.onPage = x => { if (x === doc()) { syncUI(); syncThumbSel(x); } savePosSoon(x); };
   d.v.onBack = x => { if (x === doc()) syncUI(); };
+  d.v.onLinkFail = m => toast(m);
   d.v.onRendered = (x, i) => { if (x === doc()) { /* overlay stays in sync with re-rendered canvases */ } };
   d.v.sc.addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); V.setZoom(d, d.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); syncUI(); savePosSoon(d); } }, { passive: false });
   d.v.thumbs.addEventListener('click', e => { const b = e.target.closest('.th'); if (b) { V.goTo(d, +b.dataset.i); d.v.sc.focus({ preventScroll: true }); } });
@@ -139,11 +140,10 @@ function loadDoc(d) {
       await restoreResults(d);
       const q = cfg.remember && posKey(d) && posMap[posKey(d)];
       if (q) { d.spread = q.spread ?? d.spread; d.zoom = q.zoom || 1; d.fit = q.fit ?? null; d.page = Math.min(q.page || 0, d.pages.length - 1); } else d.fit = d.fit || cfg.fit;
-      V.build(d);
-      if (d.kind !== 'pdf') { for (let i = 0; i < Math.min(d.pages.length, 40); i++) await V.learn(d, i).catch(() => {}); V.layout(d, false); }
-      if (!q || d.fit) d.zoom = d.fit ? V.fitZoom(d, d.fit) : d.zoom;
-      V.layout(d, false);
-      if (q || d.page) { const h = d.v.pgs[d.page]?.offsetHeight || 0; d.v.sc.scrollTop = (d.v.tops[d.page] || 0) - 12 + (q ? q.f * h : 0); }
+      V.setAnchor(d, d.page, q ? q.f : 0); V.build(d);
+      if (d.kind !== 'pdf') { for (let i = 0; i < Math.min(d.pages.length, 40); i++) await V.learn(d, i).catch(() => {}); }
+      if (d.fit) d.zoom = V.fitZoom(d, d.fit);
+      V.layout(d);
       d.loaded = true; if (d === doc()) { V.activate(d, true); afterSwitch(); }
     } catch (e) { d.error = String(e.message || e); toast('שגיאה בפתיחת ' + d.name + ': ' + d.error); }
     d.loading = null;
@@ -181,7 +181,7 @@ async function select(i) {
   if (d.loaded) { V.activate(d, true); afterSwitch(); } else { syncUI(); await loadDoc(d); if (doc() === d && !d.loaded) syncUI(); }
   schedSave();
 }
-function afterSwitch() { const d = doc(); if (!d) return; showSideTab(cfg.sideTab); syncUI(); syncThumbSel(d); applyPageTheme(); V.refresh(d, true); }
+function afterSwitch() { const d = doc(); if (!d) return; showSideTab(cfg.sideTab); syncUI(); syncThumbSel(d); applyPageTheme(); fitToolbar(); V.refresh(d); }
 function closeTab(i) {
   const [d] = docs.splice(i, 1); savePos(d); persistResults(d); flushPos(); closed.push({ ...d, v: null, pdf: null, _pp: {}, loaded: false, loading: null }); V.unmount(d);
   while (closed.length > 10) closed.shift();
@@ -248,8 +248,8 @@ function showSideTab(t) {
   $('#searchBox').hidden = t !== 'search';
   if (d?.v) { d.v.thumbs.hidden = t !== 'thumbs'; d.v.outline.hidden = t !== 'outline'; d.v.search.hidden = t !== 'search'; if (t === 'outline' && d.loaded) V.loadOutline(d); if (t === 'thumbs') V.refresh(d, false); }
 }
-const setSide = v => { cfg.side = v ?? !cfg.side; save(); syncUI(); const d = doc(); if (d?.loaded) { V.layout(d, true); V.refresh(d, true); } };
-const setOcr = v => { cfg.ocr = v ?? !cfg.ocr; save(); syncUI(); const d = doc(); if (d?.loaded) { V.layout(d, true); V.refresh(d, true); } };
+const setSide = v => { cfg.side = v ?? !cfg.side; save(); syncUI(); const d = doc(); if (d?.loaded) { V.layout(d); V.refresh(d); } };
+const setOcr = v => { cfg.ocr = v ?? !cfg.ocr; save(); syncUI(); const d = doc(); if (d?.loaded) { V.layout(d); V.refresh(d); } fitToolbar(); };
 function setSpread(m) { const d = doc(); if (!d?.loaded) return; V.setSpread(d, m); cfg.spread = m; save(); syncUI(); savePosSoon(d); }
 function setPcolor(k) { cfg.pcolor = k; save(); applyPageTheme(); }
 
@@ -341,9 +341,7 @@ function finishPage(d, i, res, region) {
   else putText(d, p, t);
   d._resDirty = true;
   if (doc() === d && d.v) {
-    const b = d.v.ths[i]?.parentElement, el = d.v.pgs[i];
-    b?.classList.add('done'); el?.classList.add('done');
-    if (b) b.querySelector('.cf').textContent = p.result.conf + '%'; if (el) el.querySelector('.badge').lastChild.textContent = `זוהה · ${p.result.conf}%`;
+    d.v.ths[i]?.parentElement?.classList.add('done'); d.v.pgs[i]?.classList.add('done');
     buildOverlay(i); if (!$('#confView').hidden) renderConf(); syncUI();
   }
 }
@@ -418,21 +416,17 @@ function fillFonts() {
 
 // ---------- screens, settings drawer
 function screen(n) {
-  cfg.screen = n; document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === n));
+  cfg.screen = n; if (n === 'library') docs.forEach(d => V.releaseAll(d)); document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === n));
   document.querySelectorAll('.rail-item').forEach(b => { b.classList.toggle('on', b.dataset.screen === n); if (b.dataset.screen === n) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-  if (n === 'ocr') { const d = doc(); if (d?.loaded) { V.layout(d, true); V.refresh(d, true); } } else lib?.show();
-}
-function settingsTab(s) {
-  cfg.sset = s; document.querySelectorAll('.snav button').forEach(b => b.setAttribute('aria-selected', b.dataset.s === s));
-  document.querySelectorAll('.spage').forEach(p => { p.hidden = p.dataset.s !== s; });
+  if (n === 'ocr') { const d = doc(); if (d?.loaded) { V.layout(d); V.refresh(d, true); } fitToolbar(); } else lib?.show();
 }
 function buildSettings() {
   $('#swatches').innerHTML = SEEDS.map(([k, n, c]) => `<button class="sw${k === cfg.seed ? ' on' : ''}" data-k="${k}" title="${n}" aria-label="${n}" aria-pressed="${k === cfg.seed}" style="background:${c}">${k === cfg.seed ? icon('checkmark') : ''}</button>`).join('');
   $('#seedName').textContent = '· ' + SEEDS.find(s => s[0] === cfg.seed)[1];
   document.querySelectorAll('#modeSeg button').forEach(b => { b.classList.toggle('on', b.dataset.v === cfg.mode); b.setAttribute('aria-pressed', b.dataset.v === cfg.mode); });
   document.querySelectorAll('#densSeg button').forEach(b => { b.classList.toggle('on', b.dataset.v === cfg.dens); b.setAttribute('aria-pressed', b.dataset.v === cfg.dens); });
-  $('#fontRange').value = cfg.font; $('#sofit').checked = cfg.sofit; $('#cols').checked = cfg.cols; $('#remember').checked = cfg.remember; $('#sideOn').checked = cfg.side; $('#ocrOn').checked = cfg.ocr; $('#hiddenFiles').checked = !!lib?.hidden();
-  $('#spreadSel').value = cfg.spread; $('#fitSel').value = cfg.fit; $('#pcSel').value = cfg.pcolor; fillFonts(); settingsTab(cfg.sset || 'look');
+  $('#fontRange').value = cfg.font; $('#fsLab').textContent = cfg.font; $('#sofit').checked = cfg.sofit; $('#cols').checked = cfg.cols; $('#remember').checked = cfg.remember; $('#sideOn').checked = cfg.side; $('#ocrOn').checked = cfg.ocr; $('#hiddenFiles').checked = !!lib?.hidden();
+  $('#spreadSel').value = cfg.spread; $('#fitSel').value = cfg.fit; $('#pcSel').value = cfg.pcolor; fillFonts();
 }
 let lastFocus;
 function openDrawer(v = true) {
@@ -443,17 +437,35 @@ function openDrawer(v = true) {
 }
 async function toggleFs() {
   try { if (T?.window) { const w = T.window.getCurrentWindow(), f = await w.isFullscreen(); await w.setFullscreen(!f); document.body.classList.toggle('fs', !f); } else if (document.fullscreenElement) { await document.exitFullscreen(); document.body.classList.remove('fs'); } else { await document.documentElement.requestFullscreen(); document.body.classList.add('fs'); } } catch {}
-  const d = doc(); if (d?.loaded) setTimeout(() => { if (d.fit) d.zoom = V.fitZoom(d, d.fit); V.layout(d, true); V.refresh(d, true); syncUI(); }, 250);
+  const d = doc(); if (d?.loaded) setTimeout(() => { if (d.fit) d.zoom = V.fitZoom(d, d.fit); V.layout(d); V.refresh(d); syncUI(); }, 250);
 }
 function popMenu(menu, anchor, items) {
   document.querySelectorAll('.ctxmenu').forEach(m => { if (m !== menu) m.hidden = true; });
   if (!menu.hidden) { menu.hidden = true; return; }
-  menu.innerHTML = items.map((it, i) => it === '-' ? '<div class="sep"></div>' : `<button data-k="${i}" role="menuitem" aria-checked="${!!it.on}">${it.sw ? `<i class="sw3" style="background:${it.sw}"></i>` : ''}${it.label}</button>`).join('');
-  const r = anchor.getBoundingClientRect(), vr = $('#viewer').getBoundingClientRect(); menu.hidden = false;
-  menu.style.top = r.bottom - vr.top + 4 + 'px'; menu.style.insetInlineStart = 'auto'; menu.style.left = Math.max(4, Math.min(vr.width - 240, r.left - vr.left)) + 'px';
+  menu.innerHTML = items.map((it, i) => it === '-' ? '<div class="sep"></div>' : `<button data-k="${i}" role="menuitem" aria-checked="${!!it.on}">${it.sw ? `<i class="sw3" style="background:${it.sw}"></i>` : ''}${it.ic ? icon(it.ic) : ''}${it.label}</button>`).join('');
+  const r = anchor.getBoundingClientRect(); menu.hidden = false;
+  menu.style.top = Math.min(r.bottom + 4, innerHeight - menu.offsetHeight - 8) + 'px'; menu.style.left = Math.max(6, Math.min(innerWidth - menu.offsetWidth - 6, r.left)) + 'px';
   menu.onclick = e => { const b = e.target.closest('button'); if (!b) return; menu.hidden = true; items[+b.dataset.k].run(); };
 }
-document.addEventListener('click', e => { if (!e.target.closest('#zLab,#pcolorBtn,.ctxmenu')) { $('#zmenu').hidden = true; $('#pcmenu').hidden = true; } });
+document.addEventListener('click', e => { if (!e.target.closest('#zLab,#pcolorBtn,#moreBtn,.ctxmenu')) { $('#zmenu').hidden = true; $('#pcmenu').hidden = true; $('#mmenu').hidden = true; } });
+
+// ---------- toolbar: one row at any width. The least important tools move into the "more" menu.
+let ftT; function fitToolbar() { cancelAnimationFrame(ftT); ftT = requestAnimationFrame(doFitToolbar); }
+function doFitToolbar() {
+  const bar = $('#vbar'), more = $('#moreBtn'); if (!bar || bar.offsetParent === null) return;
+  const cand = [...bar.querySelectorAll('[data-pri]')].filter(e => !e.hasAttribute('hidden'));
+  bar.querySelectorAll('.gone').forEach(e => e.classList.remove('gone')); bar.querySelectorAll('.grp.hid').forEach(g => g.classList.remove('hid')); more.hidden = true;
+  const over = () => bar.scrollWidth > bar.clientWidth + 1, gone = [];
+  if (over()) {
+    more.hidden = false;
+    for (const e of cand.sort((a, b) => b.dataset.pri - a.dataset.pri)) { if (!over()) break; e.classList.add('gone'); gone.push(e); const g = e.closest('.grp'); if (g && [...g.children].every(c => c.classList.contains('gone') || c.hidden || c === more)) g.classList.add('hid'); }
+    if (!gone.length) more.hidden = true;
+  }
+  bar._gone = gone;
+}
+new ResizeObserver(fitToolbar).observe($('#vbar'));
+$('#moreBtn').onclick = () => { const g = ($('#vbar')._gone || []).filter(e => e.tagName === 'BUTTON'); popMenu($('#mmenu'), $('#moreBtn'), g.map(e => ({ label: e.title || e.getAttribute('aria-label') || '', ic: e.dataset.i || null, run: () => e.click() }))); };
+$('#moreBtn').innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zm6.5 0a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zM18 10a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z"/></svg>';
 
 // ---------- events
 hydrate(document);
@@ -467,10 +479,10 @@ $('#tabs').onkeydown = e => {
   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(i); } else if (e.key === 'Delete') closeTab(i);
   else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); const n = (i + (e.key === 'ArrowLeft' ? 1 : -1) + docs.length) % docs.length; select(n); $('#tabs').children[n]?.focus(); }
 };
-new ResizeObserver(() => { const d = doc(); if (d?.loaded) { if (d.fit) d.zoom = V.fitZoom(d, d.fit); V.layout(d, true); V.refresh(d, false); syncUI(); } fitTabs(); }).observe($('#views'));
+new ResizeObserver(() => { const d = doc(); if (d?.loaded) { if (d.fit) d.zoom = V.fitZoom(d, d.fit); V.layout(d); V.refresh(d); syncUI(); } fitTabs(); }).observe($('#views'));
 addEventListener('resize', fitTabs);
 // the canvases can go blank after minimise/restore or a GPU reset: redraw whatever is visible
-document.addEventListener('visibilitychange', () => { if (!document.hidden) V.refresh(doc(), true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) docs.forEach(d => V.releaseAll(d)); else if (cfg.screen === 'ocr') V.refresh(doc(), true); });
 addEventListener('focus', () => V.refresh(doc(), true));
 const goTo = (i, o) => { const d = doc(); if (d?.loaded) V.goTo(d, i, o); };
 $('#pageIn').onchange = e => goTo((+e.target.value || 1) - 1);
@@ -490,7 +502,7 @@ $('#fsBtn').onclick = toggleFs;
 $('#sideClose').onclick = () => setSide(false); $('#sideToggle').onclick = () => setSide();
 document.querySelectorAll('.stabs button').forEach(b => b.onclick = () => showSideTab(b.dataset.t));
 $('#sGo').onclick = doSearch; $('#sq').onkeydown = e => { if (e.key === 'Enter') doSearch(); };
-const toggleOv = v => { cfg.overlay = v ?? !cfg.overlay; save(); refreshOverlays(); };
+const toggleOv = v => { cfg.overlay = v ?? !cfg.overlay; save(); refreshOverlays(); fitToolbar(); };
 $('#ovToggle').onclick = () => toggleOv(); $('#ovMode').onchange = e => { cfg.ovMode = e.target.value; save(); refreshOverlays(); };
 $('#ocrToggle').onclick = () => setOcr();
 $('#regionBtn').onclick = $('#runRegion').onclick = () => setRegionMode(!regionMode);
@@ -515,15 +527,15 @@ $('#joinBtn').onclick = () => { const t = $('#text'); if (!t.value.trim()) retur
 const fontStep = d => { cfg.font = Math.min(34, Math.max(14, cfg.font + d)); applyTheme(); save(); };
 $('#fontPlus').onclick = () => fontStep(2); $('#fontMinus').onclick = () => fontStep(-2);
 $('#openSettings').onclick = () => openDrawer(true); $('#closeSettings').onclick = () => openDrawer(false); $('#scrim').onclick = () => openDrawer(false);
-document.querySelectorAll('.snav button').forEach(b => b.onclick = () => settingsTab(b.dataset.s));
+$('#tFull').onclick = () => { openDrawer(false); toggleFs(); };
 $('#modelHeb').onchange = e => { cfg.modelHeb = e.target.value; save(); syncEngineUi(); };
 $('#modelRashi').onchange = e => { cfg.modelRashi = e.target.value; save(); syncEngineUi(); };
 $('#par').onchange = e => { cfg.par = e.target.value; save(); };
 $('#ffSel').onchange = e => { cfg.ff = e.target.value; applyTheme(); save(); $('#ffPrev').style.fontFamily = `"${cfg.ff}"`; };
 $('#modeSeg').onclick = e => { const b = e.target.closest('button'); if (b) { cfg.mode = b.dataset.v; applyTheme(); save(); buildSettings(); } };
-$('#densSeg').onclick = e => { const b = e.target.closest('button'); if (b) { cfg.dens = b.dataset.v; applyTheme(); save(); buildSettings(); const d = doc(); if (d?.loaded) { V.layout(d, true); V.refresh(d, true); } } };
+$('#densSeg').onclick = e => { const b = e.target.closest('button'); if (b) { cfg.dens = b.dataset.v; applyTheme(); save(); buildSettings(); const d = doc(); if (d?.loaded) { V.layout(d); V.refresh(d); } } };
 $('#swatches').onclick = e => { const s = e.target.closest('.sw'); if (s) { cfg.seed = s.dataset.k; applyTheme(); save(); buildSettings(); } };
-$('#fontRange').oninput = e => { cfg.font = +e.target.value; applyTheme(); save(); };
+$('#fontRange').oninput = e => { cfg.font = +e.target.value; $('#fsLab').textContent = cfg.font; applyTheme(); save(); };
 for (const [id, key] of [['sofit', 'sofit'], ['cols', 'cols'], ['remember', 'remember']]) $('#' + id).onchange = e => { cfg[key] = e.target.checked; save(); };
 $('#sideOn').onchange = e => setSide(e.target.checked); $('#ocrOn').onchange = e => { cfg.ocr = e.target.checked; save(); setOcr(cfg.ocr); };
 $('#spreadSel').onchange = e => { cfg.spread = +e.target.value; save(); setSpread(cfg.spread); };
