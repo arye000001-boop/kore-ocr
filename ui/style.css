@@ -431,6 +431,9 @@ select,input[type=text],input[type=number],input[type=search],#range,.sbar input
 .snav button{border-radius:var(--r)}
 .kcard,.scard{border-radius:var(--rl)} .ff-prev{border-radius:var(--r)}
 
+/* leftovers of the old rounded style */
+.tab .x{border-radius:4px} .pg .badge{border-radius:4px} .status-chip{border-radius:var(--r)} .status-chip.ok::before,.status-chip.bad::before{border-radius:2px}
+
 /* recognition panel: resizable (drag the divider; double click resets) */
 #viewer{flex:1;min-width:300px}
 #textCard{flex:none;width:var(--tw,40%);min-width:280px;max-width:70%}
@@ -463,8 +466,13 @@ body.resizing,body.resizing *{cursor:col-resize!important;user-select:none!impor
 .tile2.stack{flex-wrap:wrap} .tile2.stack>.tt{flex:1 1 calc(100% - 40px)} .tile2.stack>select,.tile2.stack>#swatches{flex:1 1 100%}
 #swatches{justify-content:flex-start;max-width:none}
 .scards{grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:10px}
-.dgrip{right:0;left:auto;width:8px}
-.dgrip::after{left:2px}
+.dgrip{position:absolute;top:0;bottom:0;right:0;width:8px;cursor:ew-resize;z-index:6;touch-action:none}
+.dgrip::after{content:"";position:absolute;top:50%;right:2px;width:3px;height:56px;margin-top:-28px;border-radius:2px;background:color-mix(in srgb,var(--onSurface) 30%,transparent);opacity:0;transition:opacity .15s}
+.dgrip:hover::after,.dgrip:focus-visible::after,#drawer.sizing .dgrip::after{opacity:1}
+#drawer.sizing{transition:none;user-select:none}
+.tile2:last-child{border-bottom:0}
+.settings-body{display:none}
+.lib-tree h4{font-size:12.5px;letter-spacing:.2px}
 .tile2.ffprev{padding-top:2px}
 
 /* ===== full screen without a toolbar: only the pages (like a pro reader). The toolbar slides in from the top edge ===== */
