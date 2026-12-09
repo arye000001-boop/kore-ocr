@@ -4,7 +4,9 @@
 import * as S from './sys.js';
 import { overlay } from './scrollbar.js';
 
-const MAXPX = 4096, MAXAREA = 18e6, BUDGET = 36e6, LOWPX = 520;
+const MAXPX = 4096, MAXAREA = 18e6, BUDGET = 32e6, LOWPX = 520;
+let GAPX = 6; // horizontal gap between the two pages of a spread (0 when pages are flush)
+export const setGap = tight => { GAPX = tight ? 0 : 6; };
 export const dpr = () => Math.min(window.devicePixelRatio || 1, 2);
 
 // ---------- render queue: lowest priority number first. A newer request for the same key supersedes the old one (the old
@@ -52,7 +54,7 @@ async function getBitmap(d, i) {
   const ext = S.fileExt(s.path || s.file?.name || ''); let bm;
   if (ext === 'tif' || ext === 'tiff') bm = await decodeTiff(bytes); else bm = await createImageBitmap(new Blob([bytes], { type: S.mimeOf(s.path || '') || s.file?.type || '' }));
   bmCache.set(k, bm); let px = 0; for (const b of bmCache.values()) px += b.width * b.height;
-  while (px > 40e6 && bmCache.size > 1) { const [kk, b] = bmCache.entries().next().value; px -= b.width * b.height; b.close?.(); bmCache.delete(kk); }
+  while (px > 28e6 && bmCache.size > 1) { const [kk, b] = bmCache.entries().next().value; px -= b.width * b.height; b.close?.(); bmCache.delete(kk); }
   return bm;
 }
 async function decodeTiff(bytes) {
@@ -113,12 +115,18 @@ export function unmount(d) {
   d.v.pgs.forEach(free); d.v.ths.forEach(t => { t._want = 0; }); d.v.el.remove(); d.v.sd.remove(); dropBitmaps(d);
   try { d.pdf?.destroy(); } catch {} d.pdf = null; d._pp = {}; d.v = null;
 }
+/** A tab that is no longer shown keeps only the pages around its reading position (instant return), everything else is released. */
+export function trimInactive(d) {
+  const v = d?.v; if (!v) return; const a = v.anchor ? v.anchor.i : d.page;
+  v.pgs.forEach((el, i) => { if (Math.abs(i - a) > 1 && (el._cv || el._want)) { Q.drop(d.id + ':' + i); Q.drop(d.id + ':l' + i); free(el); } });
+  v.ths.forEach((t, i) => { Q.drop(d.id + ':t' + i); t._want = 0; if (t._cv) { const c = t._cv; t._cv = null; c.remove(); blank(c); } });
+}
 export function activate(d, on) { if (!d.v) return; d.v.el.classList.toggle('off', !on); d.v.sd.classList.toggle('off', !on); if (on) { layout(d); refresh(d); } }
 
 // ---------- layout. The scroll position is kept as an anchor (page index + fraction) so no resize, zoom, page-size
 // discovery or tab switch can move the reader to a different place in the book.
 const cols = d => d.spread ? 2 : 1;
-export function baseW(d) { const w = d.v.sc.clientWidth; return Math.max(160, (w - (cols(d) - 1) * 10) / cols(d)); }
+export function baseW(d) { const w = d.v.sc.clientWidth; return Math.max(160, (w - (cols(d) - 1) * GAPX) / cols(d)); }
 export function pageW(d) { return Math.max(100, baseW(d) * d.zoom); }
 export function realPct(d) { const p = d.pages[0]; return p ? Math.round(pageW(d) / (p.w * 96 / 72) * 100) : 100; }
 function anchorNow(d) {

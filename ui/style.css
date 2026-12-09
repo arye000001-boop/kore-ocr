@@ -381,43 +381,96 @@ button.tile2,label.tile2{cursor:pointer} button.tile2:hover,label.tile2:hover{ba
 .spages .about{text-align:center;margin:var(--s5) 0 0;padding:0}
 .spages .pad{padding:var(--s2) 6px}
 
-/* ===================== 0.0.11: softer, rounder, more colour (Otzaria / Material 3 feel) ===================== */
-:root{--r:14px;--gutter:color-mix(in srgb,var(--primary) 8%,var(--surfaceContainerLow))}
+/* ===================== 0.0.12: squarer design (small radius everywhere), floating settings, flush tab strip ===================== */
+:root{--r:6px;--rl:8px;--cap:36px;--tab:36px;--gutter:color-mix(in srgb,var(--primary) 8%,var(--surfaceContainerLow))}
 :root.dark{--gutter:color-mix(in srgb,var(--primary) 9%,#1a1a1a)}
+:root.compact{--cap:30px;--tab:30px}
+html{background:var(--gutter)}
+body.booting>*{visibility:hidden}
 #screens{border-radius:0;background:var(--gutter)}
 body.inlib #ocr{display:none}
-.card{border-radius:18px;border:1px solid color-mix(in srgb,var(--onSurface) 7%,transparent);box-shadow:0 1px 2px #0002,0 6px 16px -10px #0004}
+
+/* title bar: tabs run the full height of the bar, flush to the top edge of the window */
+#titlebar{align-items:stretch;gap:0;height:var(--cap)}
+#logo{width:18px;height:18px;margin:0 10px 0 8px;align-self:center}
+#tabs{align-items:stretch;padding-top:0;height:100%}
+.tab{height:auto;align-self:stretch;border-radius:var(--r) var(--r) 0 0}
+.tab[aria-selected=true]::after{inset-inline:-6px;height:6px;background:radial-gradient(circle at 0 0,transparent 5.5px,var(--gutter) 6px) left bottom/6px 6px no-repeat,radial-gradient(circle at 100% 0,transparent 5.5px,var(--gutter) 6px) right bottom/6px 6px no-repeat}
+#titlebar>.icon-btn{align-self:center;width:28px;min-width:28px;height:28px;padding:0}
+#titlebar>.icon-btn svg{width:18px;height:18px}
+#newTab{margin-inline-start:4px} #openSettings{margin-inline-end:6px}
+:root.compact #titlebar>.icon-btn{width:24px;min-width:24px;height:24px}
+:root.compact #titlebar>.icon-btn svg{width:16px;height:16px}
+:root.compact #logo{width:16px;height:16px;margin-inline-end:8px}
+
+/* shapes: square with slightly rounded corners, everywhere */
 #ocr,#library{gap:8px;padding:8px}.work{gap:8px}
-.vbar{border-radius:18px;background:color-mix(in srgb,var(--primaryContainer) 42%,var(--panel));box-shadow:0 1px 2px #0002}
-.bar{background:color-mix(in srgb,var(--primaryContainer) 22%,var(--panel))}
-.rec,.side-head,.lib-status{background:color-mix(in srgb,var(--primaryContainer) 22%,var(--panel))}
-.btn{border-radius:calc(var(--h)/2);padding:0 calc(var(--s4) + 2px)}
-.icon-btn{border-radius:calc(var(--h)/2)} .icon-btn[aria-pressed=true]{background:var(--primaryContainer);color:var(--onPrimaryContainer)}
-.btn.filled{box-shadow:0 1px 3px #0003}
-select,input[type=text],input[type=number],input[type=search],#range,.sbar input,.lib-nav .path{border-radius:12px}
-.lib-search{border-radius:26px;height:44px;box-shadow:0 1px 3px #0002}
-.act{border-radius:14px} .seg{border-radius:14px} .stabs{border-radius:14px} .stabs button{border-radius:11px}
-.chip{border-radius:16px}
-.tab{border-radius:12px 12px 0 0}
-.tab[aria-selected=true]::after{inset-inline:-12px;height:12px;background:radial-gradient(circle at 0 0,transparent 11.5px,var(--gutter) 12px) left bottom/12px 12px no-repeat,radial-gradient(circle at 100% 0,transparent 11.5px,var(--gutter) 12px) right bottom/12px 12px no-repeat}
-.th{border-radius:16px;padding:10px} .th[aria-current=true]{background:color-mix(in srgb,var(--primaryContainer) 70%,transparent);border-color:var(--primary)}
-.th .pic{border-radius:6px;box-shadow:0 1px 6px #0004}
-.pg{border-radius:3px;box-shadow:0 2px 14px #0003}
-.tile{border-radius:16px} .tile.sel{background:var(--primaryContainer);outline:2px solid var(--primary)}
-.tile canvas{border-radius:6px}
-.details .row{border-radius:12px;margin:0 6px} .details .row.sel{background:var(--primaryContainer);color:var(--onPrimaryContainer)}
-.lib-tree .node{border-radius:12px;height:32px} .lib-tree .node.cur{background:var(--primaryContainer);color:var(--onPrimaryContainer)}
-.lib-tree h4{font-size:12.5px;letter-spacing:.2px}
-.ctxmenu{border-radius:16px;box-shadow:0 8px 30px #0005}
-.float{border-radius:28px}
-.oi{border-radius:12px} .hit{border-radius:12px}
-#drawer{border-radius:0 24px 24px 0}
-.drawer-head{border-radius:0 24px 0 0}
-.tiles{background:var(--surfaceContainerLow);border-radius:22px;padding:6px 16px;border:1px solid color-mix(in srgb,var(--onSurface) 6%,transparent)}
-.tile2:last-child{border-bottom:0} .ff-prev{border-radius:16px}
-.kcard{border-radius:18px}
-.dgrip{position:absolute;top:0;bottom:0;right:-6px;width:12px;cursor:ew-resize;z-index:6;touch-action:none}
-.dgrip::after{content:"";position:absolute;top:50%;left:4px;width:4px;height:56px;margin-top:-28px;border-radius:2px;background:color-mix(in srgb,var(--onSurface) 28%,transparent);opacity:0;transition:opacity .15s}
-.dgrip:hover::after,.dgrip:focus-visible::after,#drawer.sizing .dgrip::after{opacity:1}
-#drawer.sizing{transition:none;user-select:none}
-.settings-body{display:none}
+.card{border-radius:var(--rl);border:1px solid color-mix(in srgb,var(--onSurface) 8%,transparent);box-shadow:0 1px 2px #0002}
+.vbar{border-radius:var(--rl);background:color-mix(in srgb,var(--primaryContainer) 36%,var(--panel));box-shadow:0 1px 2px #0002}
+.bar{background:color-mix(in srgb,var(--primaryContainer) 20%,var(--panel))}
+.rec,.side-head,.lib-status{background:color-mix(in srgb,var(--primaryContainer) 20%,var(--panel))}
+.btn{border-radius:var(--r);padding:0 var(--s4)}
+.icon-btn{border-radius:var(--r)} .icon-btn[aria-pressed=true]{background:var(--primaryContainer);color:var(--onPrimaryContainer)}
+.btn.filled{box-shadow:0 1px 2px #0003}
+select,input[type=text],input[type=number],input[type=search],#range,.sbar input,.lib-nav .path,#pageIn{border-radius:var(--r)}
+.lib-search{border-radius:var(--rl);height:40px;box-shadow:none}
+.act,.seg,.stabs,.chip{border-radius:var(--r)} .stabs button{border-radius:4px}
+.th{border-radius:var(--rl);padding:10px} .th[aria-current=true]{background:color-mix(in srgb,var(--primaryContainer) 70%,transparent);border-color:var(--primary)}
+.th .pic{border-radius:2px;box-shadow:0 1px 5px #0004}
+.pg{border-radius:2px;box-shadow:0 1px 8px #0003}
+.tile{border-radius:var(--rl)} .tile.sel{background:var(--primaryContainer);outline:2px solid var(--primary)}
+.tile canvas{border-radius:3px}
+.details .row{border-radius:var(--r);margin:0 6px} .details .row.sel{background:var(--primaryContainer);color:var(--onPrimaryContainer)}
+.lib-tree .node{border-radius:var(--r);height:30px} .lib-tree .node.cur{background:var(--primaryContainer);color:var(--onPrimaryContainer)}
+.ctxmenu{border-radius:var(--rl);box-shadow:0 6px 24px #0006} .ctxmenu button{border-radius:var(--r)}
+.float{border-radius:var(--rl)}
+.oi,.hit{border-radius:var(--r)}
+#empty .big{border-radius:12px}
+.switch span{border-radius:var(--r)} .switch span::after{border-radius:4px}
+.sw{border-radius:var(--rl)}
+.snav button{border-radius:var(--r)}
+.kcard,.scard{border-radius:var(--rl)} .ff-prev{border-radius:var(--r)}
+
+/* recognition panel: resizable (drag the divider; double click resets) */
+#viewer{flex:1;min-width:300px}
+#textCard{flex:none;width:var(--tw,40%);min-width:280px;max-width:70%}
+.vgrip{flex:none;width:8px;margin-inline:-8px;cursor:col-resize;position:relative;touch-action:none;z-index:5}
+.vgrip::after{content:"";position:absolute;inset-block:35%;left:50%;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--outline);opacity:0;transition:opacity .15s}
+.vgrip:hover::after,.vgrip:focus-visible::after,.vgrip.sizing::after{opacity:.7}
+body.resizing,body.resizing *{cursor:col-resize!important;user-select:none!important}
+
+/* pages: spaced (default) or flush, also inside a two-page spread */
+#views.tight .pages,#views.tight .pages.sp2{gap:0;padding:0}
+#views.tight .pg{box-shadow:none;border-radius:0;outline:1px solid color-mix(in srgb,#000 9%,transparent);outline-offset:-1px}
+
+/* ===== settings: a floating panel, not attached to the window edge ===== */
+#scrim{background:transparent}
+#drawer{position:fixed;top:calc(var(--cap) + 8px);bottom:32px;left:12px;width:min(480px,calc(100vw - 24px));max-width:none;height:auto;
+  background:var(--reader);border:1px solid var(--outlineVariant);border-radius:var(--rl);overflow:hidden;
+  box-shadow:0 12px 40px #0006,0 2px 8px #0004;transform:translateX(calc(-100% - 28px));transition:transform .2s ease,visibility 0s .2s}
+#drawer.open{transform:none;transition:transform .2s ease,visibility 0s}
+.drawer-head{height:44px;padding:0 var(--s4);justify-content:space-between;background:var(--panel);border-bottom:1px solid var(--outlineVariant);border-radius:0}
+.drawer-head h1{font-size:16px;font-weight:600;color:var(--onSurface)}
+.drawer-head .icon-btn{position:static}
+.spages{padding:var(--s3) var(--s4) var(--s4)}
+.sgroup{margin:var(--s3) 0 var(--s4)}
+.sgroup h2{margin:0 0 var(--s2);font-size:15px;font-weight:600;color:var(--primary)}
+.tiles{grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:0 16px;background:var(--surfaceContainerLow);border-radius:var(--rl);padding:0 12px;border:1px solid var(--outlineVariant)}
+.tile2{min-height:56px;gap:12px;padding:8px 2px;border-radius:0}
+.tile2 .tt b{font-size:14.5px} .tile2 .tt small{font-size:12.5px}
+.tile2 select{min-width:130px;max-width:220px}
+.tile2.wide select{min-width:0;width:100%;max-width:none}
+.tile2.stack{flex-wrap:wrap} .tile2.stack>.tt{flex:1 1 calc(100% - 40px)} .tile2.stack>select,.tile2.stack>#swatches{flex:1 1 100%}
+#swatches{justify-content:flex-start;max-width:none}
+.scards{grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:10px}
+.dgrip{right:0;left:auto;width:8px}
+.dgrip::after{left:2px}
+.tile2.ffprev{padding-top:2px}
+
+/* ===== full screen without a toolbar: only the pages (like a pro reader). The toolbar slides in from the top edge ===== */
+body.imm #titlebar,body.imm #status,body.imm #side,body.imm #textCard,body.imm #tgrip{display:none!important}
+body.imm #ocr{padding:0;gap:0} body.imm .work{gap:0}
+body.imm #viewer{border:0;border-radius:0;box-shadow:none}
+body.imm #vbar{position:fixed;top:12px;inset-inline:12px;z-index:30;transform:translateY(calc(-100% - 24px));transition:transform .16s ease;box-shadow:0 8px 28px #0006;border:1px solid var(--outlineVariant)}
+body.imm.bar-show #vbar{transform:none}
+body.imm.idle,body.imm.idle *{cursor:none!important}

@@ -7,13 +7,13 @@
 <link rel="icon" href="favicon.png">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="booting">
 <header id="titlebar" data-tauri-drag-region>
   <img id="logo" src="icon.png" alt="" draggable="false" data-tauri-drag-region>
   <div id="tabs" role="tablist" aria-label="מסמכים פתוחים"></div>
   <button id="newTab" class="icon-btn" title="כרטיסייה חדשה: ספרייה (Ctrl+T)" aria-label="כרטיסייה חדשה" data-i="add"></button>
   <span class="grow" data-tauri-drag-region></span>
-  <button id="openSettings" class="icon-btn big" title="הגדרות (Ctrl+,)" aria-label="הגדרות" data-i="settings"></button>
+  <button id="openSettings" class="icon-btn" title="הגדרות (Ctrl+,)" aria-label="הגדרות" data-i="settings"></button>
   <div id="winctl" hidden>
     <button class="wbtn" id="wMin" title="מזעור" aria-label="מזעור" data-i="wmin"></button>
     <button class="wbtn" id="wMax" title="הגדלה / שחזור" aria-label="הגדלה או שחזור" data-i="wmax"></button>
@@ -44,7 +44,8 @@
       <div class="grp">
         <button class="icon-btn" id="spreadBtn" data-pri="6" title="תצוגת שני עמודים (Ctrl+2)" aria-label="תצוגת שני עמודים" aria-pressed="false"></button>
         <button class="icon-btn" id="pcolorBtn" data-pri="8" title="צבע העמוד" aria-label="צבע העמוד" aria-haspopup="menu"></button>
-        <button class="icon-btn" id="fsBtn" data-pri="9" title="מסך מלא (F11)" aria-label="מסך מלא" data-i="s_fullscreen"></button>
+        <button class="icon-btn" id="fsBtn" data-pri="9" title="מסך מלא (F11)" aria-label="מסך מלא" data-i="fs_enter"></button>
+        <button class="icon-btn" id="immBtn" data-pri="10" title="מסך מלא בלי סרגל כלים: רק העמודים (Shift+F11)" aria-label="מסך מלא בלי סרגל כלים" data-i="imm"></button>
       </div>
       <span class="grow"></span>
       <div class="grp">
@@ -87,6 +88,8 @@
     </div>
     
   </section>
+
+  <div id="tgrip" class="vgrip" role="separator" aria-orientation="vertical" aria-label="שינוי רוחב לוח הזיהוי (גררו)" tabindex="0" title="גררו לשינוי הרוחב · לחיצה כפולה לאיפוס" hidden></div>
 
   <section id="textCard" class="card" aria-label="זיהוי והטקסט שזוהה" hidden>
     <div class="rec">
@@ -150,11 +153,10 @@
   <div class="spages noscroll" id="spages">
     <section class="sgroup"><h2>הגדרות עיצוב</h2>
       <div class="tiles">
-        <button class="tile2" id="tFull" data-i="s_fullscreen"><span class="tt"><b>מסך מלא</b><small>החלף מצב מסך מלא (F11)</small></span></button>
         <div class="tile2" data-i="weather_moon"><span class="tt"><b>מצב תצוגה</b><small>בהיר, כהה, או לפי Windows</small></span><div class="seg" id="modeSeg" role="group" aria-label="מצב תצוגה"><button data-v="auto">אוטו׳</button><button data-v="light">בהיר</button><button data-v="dark">כהה</button></div></div>
         <div class="tile2" data-i="list"><span class="tt"><b>צפיפות</b><small>מצומצם מתאים למסכים קטנים</small></span><div class="seg" id="densSeg" role="group" aria-label="צפיפות ממשק"><button data-v="normal">רגיל</button><button data-v="compact">מצומצם</button></div></div>
-        <div class="tile2 wide" data-i="screenshot"><span class="tt"><b>צבע בסיס <span id="seedName" class="muted"></span></b><small>צבעי הממשק נגזרים ממנו, כמו באוצריא</small></span><div id="swatches" role="group" aria-label="צבע בסיס"></div></div>
-        <div class="tile2 wide" data-i="text_bullet_list_square"><span class="tt"><b>גופן הטקסט שזוהה</b><small>גופנים עבריים בלבד: של אוצריא ואלה שמותקנים במחשב</small></span><select id="ffSel"></select></div>
+        <div class="tile2 wide stack" data-i="screenshot"><span class="tt"><b>צבע בסיס <span id="seedName" class="muted"></span></b><small>צבעי הממשק נגזרים ממנו, כמו באוצריא</small></span><div id="swatches" role="group" aria-label="צבע בסיס"></div></div>
+        <div class="tile2 wide stack" data-i="text_bullet_list_square"><span class="tt"><b>גופן הטקסט שזוהה</b><small>גופנים עבריים בלבד: של אוצריא ואלה שמותקנים במחשב</small></span><select id="ffSel"></select></div>
         <div class="tile2" data-i="zoom_in"><span class="tt"><b>גודל הגופן</b><small id="fsLab">20</small></span><input type="range" id="fontRange" min="14" max="34" step="1" aria-label="גודל הגופן"></div>
         <div class="tile2 wide ffprev"><div id="ffPrev" class="ff-prev" dir="rtl">בראשית ברא אלהים את השמים ואת הארץ. והארץ היתה תהו ובהו</div></div>
       </div>
@@ -163,6 +165,7 @@
       <div class="tiles">
         <div class="tile2" data-i="book_open"><span class="tt"><b>צבע העמוד</b><small>ברירת מחדל לכל המסמכים</small></span><select id="pcSel"></select></div>
         <div class="tile2" data-i="panel_right"><span class="tt"><b>תצוגת עמודים</b></span><select id="spreadSel"><option value="0">עמוד יחיד</option><option value="1">שני עמודים</option><option value="2">שני עמודים, הראשון לבד</option></select></div>
+        <div class="tile2" data-i="panel_left"><span class="tt"><b>רווח בין עמודים</b><small>עמודים צמודים, גם בתצוגת שני עמודים</small></span><div class="seg" id="gapSeg" role="group" aria-label="רווח בין עמודים"><button data-v="gap">עם רווח</button><button data-v="tight">צמודים</button></div></div>
         <div class="tile2" data-i="page_fit"><span class="tt"><b>התאמה בפתיחה</b><small>כשאין מיקום שמור לספר</small></span><select id="fitSel"><option value="width">לרוחב</option><option value="page">לעמוד שלם</option></select></div>
         <label class="tile2" data-i="history"><span class="tt"><b>זכירת מיקום בכל ספר</b><small id="rememberLab">עמוד, הגדלה ותצוגה לכל קובץ, לצמיתות</small></span><span class="switch"><input type="checkbox" id="remember"><span></span></span></label>
         <label class="tile2" data-i="panel_right"><span class="tt"><b>לוח צד</b><small>תוכן, עמודים וחיפוש</small></span><span class="switch"><input type="checkbox" id="sideOn"><span></span></span></label>
@@ -196,10 +199,12 @@
           <tr><td>התאמה לרוחב / לעמוד</td><td><kbd>Ctrl</kbd>+<kbd>9</kbd> / <kbd>8</kbd></td></tr>
           <tr><td>שני עמודים</td><td><kbd>Ctrl</kbd>+<kbd>2</kbd></td></tr>
           <tr><td>מסך מלא</td><td><kbd>F11</kbd></td></tr>
+          <tr><td>מסך מלא בלי סרגל כלים</td><td><kbd>Shift</kbd>+<kbd>F11</kbd></td></tr>
           <tr><td>חיפוש בטקסט</td><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td></tr>
           <tr><td>חזרה אחרי קפיצה</td><td><kbd>Alt</kbd>+<kbd>→</kbd></td></tr>
         </tbody></table></div>
         <div class="kcard"><h4>כרטיסיות ולוחות</h4><table class="keys"><tbody>
+          <tr><td>כרטיסייה חדשה</td><td><kbd>Ctrl</kbd>+<kbd>T</kbd> / <kbd>Ctrl+Shift+N</kbd></td></tr>
           <tr><td>כרטיסייה הבאה / הקודמת</td><td><kbd>Ctrl</kbd>+<kbd>Tab</kbd></td></tr>
           <tr><td>לפי מספר</td><td><kbd>Ctrl</kbd>+<kbd>1…7</kbd></td></tr>
           <tr><td>סגירה / פתיחה מחדש</td><td><kbd>Ctrl</kbd>+<kbd>W</kbd> / <kbd>Shift+T</kbd></td></tr>

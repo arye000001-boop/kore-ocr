@@ -92,6 +92,8 @@ pub async fn list_fonts() -> Vec<String> {
 // ---------- window size / position / maximised state
 #[derive(Default, Clone)]
 pub struct Win { pub x: i32, pub y: i32, pub w: u32, pub h: u32, pub max: bool, pub set: bool }
+/// false while the window is being restored and shown: move / resize events in that phase must not overwrite the saved state
+pub static LIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 pub static WIN: Mutex<Win> = Mutex::new(Win { x: 0, y: 0, w: 0, h: 0, max: false, set: false });
 fn win_file() -> Option<PathBuf> { Some(data_dir()?.join("store").join("window.json")) }
 pub fn win_load() -> Option<Win> {

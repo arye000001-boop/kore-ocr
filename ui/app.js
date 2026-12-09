@@ -12,6 +12,9 @@ const T = window.__TAURI__;
 const EXTRA = {
   wmin: '<path d="M4 9.5h12v1H4z"/>', wmax: '<path fill-rule="evenodd" d="M5 5h10v10H5zm1 1v8h8V6z"/>',
   spread: '<path fill-rule="evenodd" d="M2.5 4h7v12h-7zm1 1v10h5V5zM10.5 4h7v12h-7zm1 1v10h5V5z"/>', page1: '<path fill-rule="evenodd" d="M5.5 3h9v14h-9zm1 1v12h7V4z"/>',
+  fs_enter: '<path d="M3 3.5a.5.5 0 0 1 .5-.5H7a.5.5 0 0 1 0 1H4v3a.5.5 0 0 1-1 0zM17 3.5a.5.5 0 0 0-.5-.5H13a.5.5 0 0 0 0 1h3v3a.5.5 0 0 0 1 0zM3 16.5a.5.5 0 0 0 .5.5H7a.5.5 0 0 0 0-1H4v-3a.5.5 0 0 0-1 0zM17 16.5a.5.5 0 0 1-.5.5H13a.5.5 0 0 1 0-1h3v-3a.5.5 0 0 1 1 0z"/>',
+  fs_exit: '<path d="M6 3.5a.5.5 0 0 1 1 0V7H3.5a.5.5 0 0 1 0-1H6zM14 3.5a.5.5 0 0 0-1 0V7h3.5a.5.5 0 0 0 0-1H14zM6 16.5a.5.5 0 0 0 1 0V13H3.5a.5.5 0 0 0 0 1H6zM14 16.5a.5.5 0 0 1-1 0V13h3.5a.5.5 0 0 1 0 1H14z"/>',
+  imm: '<path fill-rule="evenodd" d="M4.5 3h11A1.5 1.5 0 0 1 17 4.5v11a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 15.5v-11A1.5 1.5 0 0 1 4.5 3zm0 1a.5.5 0 0 0-.5.5v11a.5.5 0 0 0 .5.5h11a.5.5 0 0 0 .5-.5v-11a.5.5 0 0 0-.5-.5zM7 6.5h6a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-.5.5H7a.5.5 0 0 1-.5-.5V7a.5.5 0 0 1 .5-.5z"/>',
   palette: '<path fill-rule="evenodd" d="M10 2a8 8 0 1 0 0 16 2 2 0 0 0 1.5-3.3 1.4 1.4 0 0 1 1.1-2.3H14a4 4 0 0 0 4-4C18 4.6 14.4 2 10 2zM5.5 10a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm2-3.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm4 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm2.5 3a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/>',
 };
 const icon = n => `<svg viewBox="0 0 20 20" aria-hidden="true">${ICONS[n] || EXTRA[n] || ''}</svg>`;
@@ -20,9 +23,10 @@ const hydrate = r => r.querySelectorAll('[data-i]').forEach(e => { if (!e.queryS
 // ---------- settings & theme (everything is remembered)
 const FONTS = [['Frank Ruehl CLM', 'פרנק ריהל'], ['Taamey David CLM', 'טעמי דוד'], ['Taamey Ashkenaz', 'טעמי אשכנז'], ['Keter YG', 'כתר'], ['Shofar', 'שופר'], ['Noto Serif Hebrew', 'נוטו סריף'], ['Noto Rashi Hebrew', 'נוטו רש״י'], ['Tinos', 'Tinos']];
 const PAGE_THEMES = { white: ['רגיל', '#ffffff', 'none', 'normal'], sepia: ['ספיה', '#f3e7c9', 'none', 'multiply'], green: ['ירקרק', '#d5e8d0', 'none', 'multiply'], gray: ['אפור', '#d9d9d9', 'none', 'multiply'], night: ['לילה', '#171717', 'invert(.9) hue-rotate(180deg)', 'normal'], custom: ['צבע מותאם…', '', 'none', 'multiply'] };
-const DEF = { mode: 'auto', seed: 'darkBrown', dens: 'normal', font: 20, ff: 'Frank Ruehl CLM', engine: 'auto', script: 'heb', op: 'ocr', modelHeb: 'heb4', modelRashi: 'DictaRashi', cols: true, sofit: true, side: true, sideTab: 'thumbs', overlay: false, ovMode: 'words', par: 'auto', screen: 'ocr', ocr: false, pcolor: 'white', pcustom: '#f3e7c9', spread: 0, fit: 'width', remember: true, sset: 'look' };
+const DEF = { mode: 'auto', seed: 'darkBrown', dens: 'normal', font: 20, ff: 'Frank Ruehl CLM', engine: 'auto', script: 'heb', op: 'ocr', modelHeb: 'heb4', modelRashi: 'DictaRashi', cols: true, sofit: true, side: true, sideTab: 'thumbs', overlay: false, ovMode: 'words', par: 'auto', screen: 'ocr', ocr: false, pcolor: 'white', pcustom: '#f3e7c9', spread: 0, fit: 'width', remember: true, sset: 'look', tight: false };
 let cfg = { ...DEF };
 try { cfg = { ...DEF, ...JSON.parse(localStorage.getItem('kore') || '{}') }; } catch {}
+V.setGap(cfg.tight);
 const save = () => { try { localStorage.setItem('kore', JSON.stringify(cfg)); } catch {} S.storeSet('cfg', cfg); };
 const isDark = () => cfg.mode === 'dark' || (cfg.mode === 'auto' && matchMedia('(prefers-color-scheme:dark)').matches);
 function applyTheme() {
@@ -116,7 +120,7 @@ function ensureView(d) {
   d.v.onPage = x => { if (x === doc()) { syncUI(); syncThumbSel(x); } savePosSoon(x); };
   d.v.onBack = x => { if (x === doc()) syncUI(); };
   d.v.onLinkFail = m => toast(m);
-  d.v.onRendered = (x, i) => { if (x === doc()) { /* overlay stays in sync with re-rendered canvases */ } };
+  d.v.onRendered = (x, i) => { if (startupDone && x === doc()) reveal(); };
   d.v.sc.addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); V.setZoom(d, d.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); syncUI(); savePosSoon(d); } }, { passive: false });
   d.v.thumbs.addEventListener('click', e => { const b = e.target.closest('.th'); if (b) { V.goTo(d, +b.dataset.i); d.v.sc.focus({ preventScroll: true }); } });
 }
@@ -190,10 +194,10 @@ function openLibraryTab(reuse) {
 }
 function showKind(k) { $('#library').classList.toggle('on', k === 'lib'); $('#ocr').classList.toggle('on', k !== 'lib'); document.body.classList.toggle('inlib', k === 'lib'); }
 async function select(i) {
-  const o = doc(); if (o?.v) { savePos(o); o.text = $('#text').value; V.activate(o, false); }
+  const o = doc(); if (o?.v) { savePos(o); o.text = $('#text').value; V.activate(o, false); if (cur !== i) V.trimInactive(o); }
   cur = i; const d = doc(); renderTabs();
   if (!d) { showKind('lib'); return; }
-  if (d.kind === 'lib') { showKind('lib'); docs.forEach(x => V.releaseAll(x)); lib?.show(); syncUI(); schedSave(); return; }
+  if (d.kind === 'lib') { if (document.body.classList.contains('imm')) setImm(false); showKind('lib'); docs.forEach(x => V.releaseAll(x)); lib?.show(); syncUI(); schedSave(); return; }
   showKind('doc'); ensureView(d); $('#text').value = d.text || ''; renderConf();
   if (d.loaded) { V.activate(d, true); afterSwitch(); } else { syncUI(); await loadDoc(d); if (doc() === d && !d.loaded) syncUI(); }
   schedSave();
@@ -235,7 +239,9 @@ function renderTabs() {
 }
 function fitTabs() {
   const n = docs.length; if (!n) return;
-  const room = $('#titlebar').clientWidth - $('#logo').offsetWidth - 40 - $('#winctl').offsetWidth - 70 - 40;
+  const tb = $('#titlebar'); let used = 0;
+  for (const c of tb.children) { if (c.id === 'tabs' || c.classList.contains('grow') || c.hidden) continue; const cs = getComputedStyle(c); used += c.offsetWidth + (parseFloat(cs.marginLeft) || 0) + (parseFloat(cs.marginRight) || 0); }
+  const room = tb.clientWidth - used - 28; // keep a strip of the bar free for dragging the window
   const w = Math.max(60, Math.min(140, Math.floor(room / n)));
   document.querySelectorAll('.tab').forEach(t => { t.style.width = t.style.flexBasis = w + 'px'; t.querySelector('.ti').hidden = w < 100; t.querySelector('.x').hidden = w < 80 && t.getAttribute('aria-selected') !== 'true'; });
 }
@@ -255,7 +261,8 @@ function syncUI() {
   for (const id of ['runAll', 'runPage', 'runRegion', 'runRange', 'rangeGo']) $('#' + id).disabled = busy || !ready || (cfg.op === 'extract' && d?.kind !== 'pdf');
   $('#stopBtn').hidden = !busy;
   $('#ovToggle').setAttribute('aria-pressed', cfg.overlay); $('#ovMode').value = cfg.ovMode; $('#ovMode').hidden = !cfg.overlay; $('#legend').hidden = !cfg.overlay;
-  $('#ocrToggle').setAttribute('aria-pressed', !!cfg.ocr); $('#textCard').hidden = !cfg.ocr;
+  $('#ocrToggle').setAttribute('aria-pressed', !!cfg.ocr); $('#textCard').hidden = !cfg.ocr; $('#tgrip').hidden = !cfg.ocr;
+  syncFsUi();
   const rs = d ? d.pages.filter(p => p.result) : [];
   $('#textInfo').textContent = rs.length ? `${rs.length} עמ׳ זוהו · ביטחון ממוצע ${Math.round(rs.reduce((a, p) => a + p.result.conf, 0) / rs.length)}%` : '';
 }
@@ -437,16 +444,32 @@ function buildSettings() {
   $('#seedName').textContent = '· ' + SEEDS.find(s => s[0] === cfg.seed)[1];
   document.querySelectorAll('#modeSeg button').forEach(b => { b.classList.toggle('on', b.dataset.v === cfg.mode); b.setAttribute('aria-pressed', b.dataset.v === cfg.mode); });
   document.querySelectorAll('#densSeg button').forEach(b => { b.classList.toggle('on', b.dataset.v === cfg.dens); b.setAttribute('aria-pressed', b.dataset.v === cfg.dens); });
+  document.querySelectorAll('#gapSeg button').forEach(b => { const on = b.dataset.v === (cfg.tight ? 'tight' : 'gap'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   $('#fontRange').value = cfg.font; $('#fsLab').textContent = cfg.font; $('#sofit').checked = cfg.sofit; $('#cols').checked = cfg.cols; $('#remember').checked = cfg.remember; $('#sideOn').checked = cfg.side; $('#ocrOn').checked = cfg.ocr; $('#hiddenFiles').checked = !!lib?.hidden();
   $('#spreadSel').value = cfg.spread; $('#fitSel').value = cfg.fit; $('#pcSel').value = cfg.pcolor; fillFonts();
 }
-const clampDw = w => Math.max(380, Math.min(innerWidth * .96, w));
+if (cfg.dwv !== 12) { delete cfg.dw; cfg.dwv = 12; } // the settings panel is a different size now: forget the old width
+const clampDw = w => Math.max(340, Math.min(innerWidth - 24, w));
 (function () {
   const dr = $('#drawer'), g = $('#dgrip'); let on = false;
   g.addEventListener('pointerdown', e => { on = true; g.setPointerCapture(e.pointerId); dr.classList.add('sizing'); e.preventDefault(); });
   g.addEventListener('pointermove', e => { if (!on) return; const w = clampDw(e.clientX - dr.getBoundingClientRect().left); dr.style.width = w + 'px'; });
   const end = () => { if (!on) return; on = false; dr.classList.remove('sizing'); cfg.dw = Math.round(dr.getBoundingClientRect().width); save(); }; g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
   g.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const w = clampDw(dr.getBoundingClientRect().width + (e.key === 'ArrowRight' ? 24 : -24)); dr.style.width = w + 'px'; cfg.dw = Math.round(w); save(); } });
+})();
+// recognition panel: drag the divider to change its width (double click: back to the default)
+(function () {
+  const g = $('#tgrip'), tc = $('#textCard'), work = $('.work'); let on = false, edge = 0, raf = 0, pend = 0;
+  const clampTw = w => Math.round(Math.max(280, Math.min(work.clientWidth * .7, w)));
+  const apply = w => tc.style.setProperty('--tw', w + 'px');
+  if (cfg.tw) apply(cfg.tw);
+  const finish = () => { cfg.tw = Math.round(tc.getBoundingClientRect().width); save(); const d = doc(); if (d?.loaded) { if (d.fit) d.zoom = V.fitZoom(d, d.fit); V.layout(d); V.refresh(d); syncUI(); } };
+  g.addEventListener('pointerdown', e => { on = true; g.setPointerCapture(e.pointerId); edge = tc.getBoundingClientRect().right; g.classList.add('sizing'); document.body.classList.add('resizing'); e.preventDefault(); });
+  g.addEventListener('pointermove', e => { if (!on) return; pend = clampTw(edge - e.clientX); if (!raf) raf = requestAnimationFrame(() => { raf = 0; apply(pend); }); });
+  const end = () => { if (!on) return; on = false; if (raf) { cancelAnimationFrame(raf); raf = 0; apply(pend); } g.classList.remove('sizing'); document.body.classList.remove('resizing'); finish(); };
+  g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+  g.addEventListener('dblclick', () => { delete cfg.tw; tc.style.removeProperty('--tw'); save(); finish(); });
+  g.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const w = clampTw(tc.getBoundingClientRect().width + (e.key === 'ArrowLeft' ? 24 : -24)); apply(w); cfg.tw = w; save(); } });
 })();
 let lastFocus;
 function openDrawer(v = true) {
@@ -455,10 +478,39 @@ function openDrawer(v = true) {
   dr.classList.toggle('open', v); dr.setAttribute('aria-hidden', !v); $('#scrim').hidden = !v;
   if (v) setTimeout(() => $('#closeSettings').focus(), 60); else lastFocus?.focus?.();
 }
-async function toggleFs() {
-  try { if (T?.window) { const w = T.window.getCurrentWindow(), f = await w.isFullscreen(); await w.setFullscreen(!f); document.body.classList.toggle('fs', !f); } else if (document.fullscreenElement) { await document.exitFullscreen(); document.body.classList.remove('fs'); } else { await document.documentElement.requestFullscreen(); document.body.classList.add('fs'); } } catch {}
-  const d = doc(); if (d?.loaded) setTimeout(() => { if (d.fit) d.zoom = V.fitZoom(d, d.fit); V.layout(d); V.refresh(d); syncUI(); }, 250);
+const isFs = () => document.body.classList.contains('fs'), isImm = () => document.body.classList.contains('imm');
+function syncFsUi() {
+  const on = isFs(), b = $('#fsBtn'); if (!b) return;
+  const n = on ? 'fs_exit' : 'fs_enter'; if (b.dataset.i !== n) { b.dataset.i = n; b.innerHTML = icon(n); }
+  b.title = on ? 'יציאה ממסך מלא (F11)' : 'מסך מלא (F11)'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', on);
+  $('#immBtn').setAttribute('aria-pressed', isImm());
 }
+function relayoutSoon() { setTimeout(() => { const d = doc(); if (d?.loaded) { if (d.fit) d.zoom = V.fitZoom(d, d.fit); V.layout(d); V.refresh(d); } syncUI(); fitToolbar(); }, 220); }
+async function setFs(on) {
+  try { if (T?.window) await T.window.getCurrentWindow().setFullscreen(on); else if (on) await document.documentElement.requestFullscreen(); else if (document.fullscreenElement) await document.exitFullscreen(); } catch {}
+  document.body.classList.toggle('fs', on);
+  if (!on) document.body.classList.remove('imm', 'bar-show', 'idle');
+  syncFsUi(); relayoutSoon();
+}
+const toggleFs = async () => { let f = isFs(); try { if (T?.window) f = await T.window.getCurrentWindow().isFullscreen(); } catch {} return setFs(!f); };
+/** Full screen with nothing but the pages. The toolbar is hidden and slides in when the pointer touches the top edge. */
+async function setImm(on) {
+  const b = document.body;
+  if (on) {
+    const d = doc(); if (!d || d.kind === 'lib') return toast('המצב הזה זמין כשמסמך פתוח');
+    document.querySelectorAll('.ctxmenu').forEach(m => { m.hidden = true; });
+    b.classList.add('imm'); b.classList.remove('bar-show'); idleKick();
+    if (!isFs()) await setFs(true); else { syncFsUi(); relayoutSoon(); }
+    toast('מסך מלא ללא סרגל · Esc ליציאה · הזיזו את העכבר לשפה העליונה להצגת הסרגל');
+  } else { b.classList.remove('imm', 'bar-show', 'idle'); clearTimeout(idleT); syncFsUi(); relayoutSoon(); }
+}
+let idleT; const idleKick = () => { const b = document.body; b.classList.remove('idle'); clearTimeout(idleT); if (isImm()) idleT = setTimeout(() => b.classList.add('idle'), 2200); };
+addEventListener('mousemove', e => {
+  const b = document.body; if (!isImm()) return; idleKick();
+  const bar = $('#vbar'), menuOpen = !!document.querySelector('.ctxmenu:not([hidden])');
+  if (e.clientY <= 6) b.classList.add('bar-show');
+  else if (b.classList.contains('bar-show') && !menuOpen && e.clientY > 12 + bar.offsetHeight + 28 && !bar.contains(document.activeElement)) b.classList.remove('bar-show');
+});
 function popMenu(menu, anchor, items) {
   document.querySelectorAll('.ctxmenu').forEach(m => { if (m !== menu) m.hidden = true; });
   if (!menu.hidden) { menu.hidden = true; return; }
@@ -499,11 +551,11 @@ $('#tabs').onkeydown = e => {
   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(i); } else if (e.key === 'Delete') closeTab(i);
   else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); const n = (i + (e.key === 'ArrowLeft' ? 1 : -1) + docs.length) % docs.length; select(n); $('#tabs').children[n]?.focus(); }
 };
-new ResizeObserver(() => { const d = doc(); if (d?.loaded) { if (d.fit) d.zoom = V.fitZoom(d, d.fit); V.layout(d); V.refresh(d); syncUI(); } fitTabs(); }).observe($('#views'));
+new ResizeObserver(() => { const d = doc(); if (d?.loaded) { if (d.fit) d.zoom = V.fitZoom(d, d.fit); V.layout(d); if (!document.body.classList.contains('resizing')) V.refresh(d); syncUI(); } fitTabs(); }).observe($('#views'));
 addEventListener('resize', fitTabs);
 // the canvases can go blank after minimise/restore or a GPU reset: redraw whatever is visible
-document.addEventListener('visibilitychange', () => { if (document.hidden) docs.forEach(d => V.releaseAll(d)); else if (cfg.screen === 'ocr') V.refresh(doc(), true); });
-addEventListener('focus', () => V.refresh(doc(), true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) docs.forEach(d => V.releaseAll(d)); else if (cfg.screen === 'ocr') V.refresh(doc()); });
+addEventListener('focus', () => V.refresh(doc()));
 const goTo = (i, o) => { const d = doc(); if (d?.loaded) V.goTo(d, i, o); };
 $('#pageIn').onchange = e => goTo((+e.target.value || 1) - 1);
 $('#pageIn').onkeydown = e => { if (e.key === 'Enter') { goTo((+e.target.value || 1) - 1); sc()?.focus({ preventScroll: true }); } };
@@ -518,7 +570,7 @@ $('#zLab').onclick = () => { const d = doc(); if (!d?.loaded) return; popMenu($(
 $('#spreadBtn').onclick = () => setSpread(((doc()?.spread || 0) + 1) % 3);
 $('#pcolorBtn').innerHTML = icon('palette');
 $('#pcolorBtn').onclick = () => popMenu($('#pcmenu'), $('#pcolorBtn'), Object.entries(PAGE_THEMES).map(([k, t]) => ({ label: t[0], sw: k === 'custom' ? cfg.pcustom : t[1], on: cfg.pcolor === k, run: () => { if (k === 'custom') { const i = document.createElement('input'); i.type = 'color'; i.value = cfg.pcustom; i.oninput = () => { cfg.pcustom = i.value; setPcolor('custom'); }; i.click(); } else setPcolor(k); } })));
-$('#fsBtn').onclick = toggleFs;
+$('#fsBtn').onclick = toggleFs; $('#immBtn').onclick = () => setImm(!isImm());
 $('#sideClose').onclick = () => setSide(false); $('#sideToggle').onclick = () => setSide();
 document.querySelectorAll('.stabs button').forEach(b => b.onclick = () => showSideTab(b.dataset.t));
 $('#sGo').onclick = doSearch; $('#sq').onkeydown = e => { if (e.key === 'Enter') doSearch(); };
@@ -547,7 +599,6 @@ $('#joinBtn').onclick = () => { const t = $('#text'); if (!t.value.trim()) retur
 const fontStep = d => { cfg.font = Math.min(34, Math.max(14, cfg.font + d)); applyTheme(); save(); };
 $('#fontPlus').onclick = () => fontStep(2); $('#fontMinus').onclick = () => fontStep(-2);
 $('#openSettings').onclick = () => openDrawer(true); $('#closeSettings').onclick = () => openDrawer(false); $('#scrim').onclick = () => openDrawer(false);
-$('#tFull').onclick = () => { openDrawer(false); toggleFs(); };
 $('#modelHeb').onchange = e => { cfg.modelHeb = e.target.value; save(); syncEngineUi(); };
 $('#modelRashi').onchange = e => { cfg.modelRashi = e.target.value; save(); syncEngineUi(); };
 $('#par').onchange = e => { cfg.par = e.target.value; save(); };
@@ -560,6 +611,8 @@ for (const [id, key] of [['sofit', 'sofit'], ['cols', 'cols'], ['remember', 'rem
 $('#sideOn').onchange = e => setSide(e.target.checked); $('#ocrOn').onchange = e => { cfg.ocr = e.target.checked; save(); setOcr(cfg.ocr); };
 $('#spreadSel').onchange = e => { cfg.spread = +e.target.value; save(); setSpread(cfg.spread); };
 $('#fitSel').onchange = e => { cfg.fit = e.target.value; save(); };
+function applyGap() { $('#views').classList.toggle('tight', !!cfg.tight); V.setGap(cfg.tight); const d = doc(); if (d?.loaded) { if (d.fit) d.zoom = V.fitZoom(d, d.fit); V.layout(d); V.refresh(d); syncUI(); } }
+$('#gapSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; cfg.tight = b.dataset.v === 'tight'; save(); applyGap(); buildSettings(); };
 $('#pcSel').innerHTML = Object.entries(PAGE_THEMES).map(([k, t]) => `<option value="${k}">${t[0]}</option>`).join(''); $('#pcSel').onchange = e => setPcolor(e.target.value);
 $('#hiddenFiles').onchange = e => lib.setHidden(e.target.checked);
 $('#clearRecent').onclick = () => { lib.clearHistory(); toast('האחרונים וההיסטוריה נוקו'); };
@@ -575,9 +628,9 @@ addEventListener('contextmenu', e => { if (!e.target.closest('textarea,input')) 
 const typing = t => t.closest?.('textarea,input,select,[contenteditable]');
 addEventListener('keydown', e => {
   const c = e.ctrlKey || e.metaKey, code = e.code, d = doc(), inOcr = !!d && d.kind !== 'lib', drawerOpen = $('#drawer').classList.contains('open');
-  if (code === 'F11') { e.preventDefault(); return toggleFs(); }
+  if (code === 'F11') { e.preventDefault(); return e.shiftKey ? setImm(!isImm()) : toggleFs(); }
   if (code === 'F5' && inOcr) { e.preventDefault(); return V.refresh(d, true); }
-  if (code === 'Escape') { if (drawerOpen) { e.preventDefault(); return openDrawer(false); } if (regionMode) return setRegionMode(false); if (document.body.classList.contains('fs')) return toggleFs(); }
+  if (code === 'Escape') { if (drawerOpen) { e.preventDefault(); return openDrawer(false); } if (regionMode) return setRegionMode(false); if (isFs()) return setFs(false); }
   if (inOcr && !c && !e.altKey && !e.shiftKey && d?.loaded && !typing(e.target) && !drawerOpen && !e.target.closest('.tab,button.th,.seg,.sw,.oi,.hit')) {
     const m = { ArrowLeft: 1, PageDown: 1, ArrowRight: -1, PageUp: -1 }[code], step = d.spread ? 2 : 1;
     if (m) { e.preventDefault(); return goTo(d.page + m * step); }
@@ -597,6 +650,7 @@ addEventListener('keydown', e => {
   else if (code === 'KeyF') { e.preventDefault(); if (inOcr) openSearch(); else $('#lq')?.focus(); }
   else if (code === 'KeyO') { e.preventDefault(); pickOpen(); }
   else if (code === 'KeyW') { e.preventDefault(); if (e.shiftKey) { while (docs.length) closeTab(docs.length - 1); } else if (cur >= 0) closeTab(cur); }
+  else if (code === 'KeyN' && e.shiftKey) { e.preventDefault(); openLibraryTab(); }
   else if (code === 'KeyT' && e.shiftKey) { e.preventDefault(); reopenTab(); }
   else if (code === 'KeyT') { e.preventDefault(); openLibraryTab(); }
   else if (code === 'KeyE') { e.preventDefault(); setOcr(); }
@@ -625,15 +679,21 @@ addEventListener('beforeunload', () => { saveSession(); });
 // ---------- library
 const lib = initLibrary({ root: $('#library'), open: p => openPaths(p), toast, getPdfLib: loadPdfLib });
 
-// ---------- start
+// ---------- start. The window is shown by the native side once the themed page exists (see app_ready), and the page content
+// stays hidden (body.booting) until the first page of the open document is painted: no white / black flashes while tabs restore.
+let startupDone = false, revealed = false;
+function reveal() { if (revealed) return; revealed = true; requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('booting'))); }
 (async () => {
   const stored = await S.storeGet('cfg'); if (stored) { cfg = { ...cfg, ...stored }; } // survives even if localStorage is cleared
   posMap = (await S.storeGet('pos')) || {};
-  applyTheme(); applyPageTheme(); fillFonts(); fillSelects(); syncEngineUi(); setView('edit'); $('#empty').hidden = true; syncUI(); showSideTab(cfg.sideTab);
+  applyTheme(); applyPageTheme(); V.setGap(cfg.tight); $('#views').classList.toggle('tight', !!cfg.tight); if (cfg.tw) $('#textCard').style.setProperty('--tw', cfg.tw + 'px');
+  S.appReady(); setTimeout(reveal, 3000);
+  fillFonts(); fillSelects(); syncEngineUi(); setView('edit'); $('#empty').hidden = true; syncUI(); showSideTab(cfg.sideTab);
   S.listFonts().then(l => { sysFonts = l; fillFonts(); });
   const args = await S.launchArgs(), detecting = detect();
   const restored = await restoreSession();
   if (args.length) await openPaths(args); else if (!restored) await openLibraryTab();
+  startupDone = true; { const d = doc(); if (!d || d.kind === 'lib' || d.error || d.v?.pgs.some(el => el._cv)) reveal(); }
   await detecting;
 })();
 applyTheme(); renderTabs(); $('#range').value = ''; $('#pcolorBtn').innerHTML = icon('palette');

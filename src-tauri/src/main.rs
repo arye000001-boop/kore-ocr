@@ -7,6 +7,7 @@ mod sysx;
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 fn exe_dir() -> PathBuf { sysx::exe_dir() }
@@ -228,6 +229,24 @@ fn store_clear(prefix: String) -> usize {
 #[tauri::command]
 fn store_delete(key: String) { if let Some(p) = store_path(&key) { let _ = std::fs::remove_file(p); } }
 
+// ---- the window stays hidden until the page is themed and ready (no white / black flash, no visible resize while the
+// previous size and position are restored); a timer shows it anyway if the page never answers.
+static SHOWN: AtomicBool = AtomicBool::new(false);
+fn show_main(win: &tauri::WebviewWindow) {
+    if SHOWN.swap(true, Ordering::SeqCst) { return; }
+    let st = sysx::WIN.lock().unwrap().clone();
+    if st.set && !st.max { // re-assert the saved geometry once more: Windows may have adjusted it while the window moved between screens (DPI)
+        let _ = win.set_position(tauri::PhysicalPosition::new(st.x, st.y));
+        let _ = win.set_size(tauri::PhysicalSize::new(st.w, st.h));
+    }
+    let _ = win.show();
+    let _ = win.set_focus();
+    // only from now on do move / resize events describe what the user did, and not our own restoring
+    std::thread::spawn(|| { std::thread::sleep(std::time::Duration::from_millis(700)); sysx::LIVE.store(true, Ordering::SeqCst); });
+}
+#[tauri::command]
+fn app_ready(window: tauri::WebviewWindow) { show_main(&window); }
+
 /// Files passed on the command line / "open with".
 #[tauri::command]
 fn launch_args() -> Vec<String> {
@@ -275,14 +294,20 @@ fn main() {
             use tauri::WindowEvent as E;
             match event {
                 E::Moved(_) | E::Resized(_) => {
+                    if !sysx::LIVE.load(Ordering::SeqCst) { return; }
                     let max = window.is_maximized().unwrap_or(false);
                     let min = window.is_minimized().unwrap_or(false);
                     if !min && !window.is_fullscreen().unwrap_or(false) {
                         let mut w = sysx::WIN.lock().unwrap();
                         w.max = max;
-                        if !max { if let (Ok(p), Ok(s)) = (window.outer_position(), window.inner_size()) { w.x = p.x; w.y = p.y; w.w = s.width; w.h = s.height; w.set = true; } }
+                        if !max {
+                            if let (Ok(p), Ok(s)) = (window.outer_position(), window.inner_size()) {
+                                // a minimised window reports (-32000, -32000) and an empty size: never store that
+                                if p.x > -30000 && p.y > -30000 && s.width >= 300 && s.height >= 200 { w.x = p.x; w.y = p.y; w.w = s.width; w.h = s.height; w.set = true; }
+                            }
+                        }
                     }
-                    drop(()); sysx::win_save_throttled();
+                    sysx::win_save_throttled();
                 }
                 E::CloseRequested { .. } | E::Destroyed => sysx::win_save(),
                 _ => {}
@@ -294,6 +319,7 @@ fn main() {
                 .inner_size(1240.0, 800.0)
                 .min_inner_size(820.0, 520.0)
                 .visible(false)
+                .center()
                 .decorations(false);
             if let Ok(i) = tauri::image::Image::from_bytes(include_bytes!("../icons/icon.png")) { w = w.icon(i)?; }
             if let Some(d) = portable_dir() { w = w.data_directory(d); }
@@ -308,14 +334,16 @@ fn main() {
             // restore the size / position / maximised state of the last session (if it is still on a connected screen)
             if let Some(st) = sysx::win_load() {
                 let on_screen = win.available_monitors().map(|ms| ms.iter().any(|m| { let (p, s) = (m.position(), m.size()); st.x + 120 < p.x + s.width as i32 && st.x + st.w as i32 - 120 > p.x && st.y >= p.y - 20 && st.y + 60 < p.y + s.height as i32 })).unwrap_or(true);
-                if on_screen { let _ = win.set_size(tauri::PhysicalSize::new(st.w, st.h)); let _ = win.set_position(tauri::PhysicalPosition::new(st.x, st.y)); *sysx::WIN.lock().unwrap() = st.clone(); }
+                if on_screen { let _ = win.set_position(tauri::PhysicalPosition::new(st.x, st.y)); let _ = win.set_size(tauri::PhysicalSize::new(st.w, st.h)); *sysx::WIN.lock().unwrap() = st.clone(); }
                 if st.max { let _ = win.maximize(); }
             }
-            let _ = win.show();
+            // shown by app_ready (the page tells us when it is themed); this is only the safety net
+            let w2 = win.clone();
+            std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_secs(4)); show_main(&w2); });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            detect_engines, engine_check, ocr_trim, list_models, ocr_cli, store_read, store_write, store_delete, store_clear, launch_args,
+            detect_engines, engine_check, ocr_trim, app_ready, list_models, ocr_cli, store_read, store_write, store_delete, store_clear, launch_args,
             fs::fs_roots, fs::fs_list, fs::fs_read, fs::fs_stat, fs::fs_reveal, fs::pick_files, fs::pick_folder, fs::pick_save, fs::fs_write, fs::fs_search, fs::fs_search_cancel, fs::open_url, sysx::list_fonts
         ])
         .build(tauri::generate_context!())

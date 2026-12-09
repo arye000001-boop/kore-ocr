@@ -49,3 +49,6 @@ export const openUrl = url => { try { native ? inv('open_url', { url }) : window
 export const listFonts = () => native ? inv('list_fonts') : Promise.resolve([]);
 export const trimPool = () => native ? inv('ocr_trim') : Promise.resolve(0);
 export const storeClear = prefix => native ? inv('store_clear', { prefix }) : Promise.resolve(0);
+
+// tells the native side that the page is themed and ready, so the (hidden) window can be shown
+export const appReady = () => { try { if (native) inv('app_ready'); } catch {} };
