@@ -163,11 +163,12 @@ export function setSpread(d, m) { const a = d.v.anchor; d.spread = m; if (d.fit)
 let raf = 0; const refreshSoon = d => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => refresh(d)); };
 export function refresh(d, force) {
   const v = d?.v; if (!v || v.el.classList.contains('off') || !v.pgs.length) return;
-  const sc = v.sc, top = sc.scrollTop, bot = top + sc.clientHeight, mid = (top + bot) / 2, M = 500, dp = dpr();
+  const sc = v.sc; if (!sc.clientHeight || !sc.clientWidth || !sc.offsetParent) { return; } // hidden (library tab, minimised): draw nothing
+  const top = sc.scrollTop, bot = top + sc.clientHeight, mid = (top + bot) / 2, M = 500, dp = dpr();
   const vis = [];
   v.pgs.forEach((el, i) => { const t = el.offsetTop, b = t + el.offsetHeight; el._dist = Math.abs((t + b) / 2 - mid); if (b > top - M && t < bot + M) vis.push(i); else if (el._cv || el._want) { Q.drop(d.id + ':' + i); free(el); } });
   vis.sort((a, b) => v.pgs[a]._dist - v.pgs[b]._dist);
-  vis.forEach((i, k) => { if (k < 5) ensure(d, i, k, force); else { Q.drop(d.id + ':' + i); free(v.pgs[i]); } });
+  vis.forEach((i, k) => { if (k < 5) { ensure(d, i, k, force); if (d.kind === 'pdf' && !d.pages[i].linksDone) buildLinks(d, i); } else { Q.drop(d.id + ':' + i); free(v.pgs[i]); } });
   const th = v.thumbs, tt = th.scrollTop, tb = tt + th.clientHeight, thOn = !v.sd.classList.contains('off') && !th.hidden;
   v.ths.forEach((pic, i) => { const b = pic.parentElement, t = b.offsetTop, e = t + b.offsetHeight; if (thOn && e > tt - 400 && t < tb + 400) thumb(d, i, pic); else if (pic._cv) { const c = pic._cv; pic._cv = null; c.remove(); blank(c); pic._want = 0; } });
   Mem.enforce(d); current(d);

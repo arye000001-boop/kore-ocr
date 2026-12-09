@@ -148,7 +148,7 @@ def _():
     app.ev("__kore.setSpread(2)"); time.sleep(2.5)
     say("[spread] cover-alone layout:", app.ev("(()=>{const p=[...document.querySelectorAll('.dv:not(.off) .pg')];return JSON.stringify({sp2:document.querySelector('.dv:not(.off) .pages').className,sameRow:p[1].offsetTop===p[2].offsetTop,coverAlone:p[0].offsetTop!==p[1].offsetTop,rightFirst:p[1].offsetLeft>p[2].offsetLeft})})()"))
     app.ev("__kore.setPcolor('sepia')"); time.sleep(1); app.shot("06-spread-sepia"); app.ev("__kore.setPcolor('night')"); time.sleep(1); app.shot("07-night"); app.ev("__kore.setPcolor('white'); __kore.setSpread(0)")
-    app.ev("document.querySelector('#fitP').click()"); time.sleep(1.5); say("[fit page] zoom:", app.ev("__kore.getDoc().zoom"), app.ev("document.querySelector('#zLab').textContent"))
+    
 @step("fullscreen")
 def _():
     app.ev("document.querySelector('#fsBtn').click()"); time.sleep(2.5); a = app.ev("window.__TAURI__.window.getCurrentWindow().isFullscreen()"); b = app.ev("document.body.classList.contains('fs')")
@@ -217,35 +217,50 @@ def _():
 def _(): say("[clean UI] 'זוהה' badges present:", app.ev("document.querySelectorAll('.badge').length"), "| thumbs with check:", app.ev("document.querySelectorAll('.th.done').length"))
 @step("library-stability")
 def _():
-    app.ev("document.querySelector('[data-screen=library]').click()"); time.sleep(1.5)
-    say("[library: reader canvases released] canvases in DOM:", app.ev("document.querySelectorAll('.pg>canvas').length"), "| rss:", app.rss())
+    app.ev("__kore.openLib(true)"); time.sleep(1.5)
+    say("[library tab] active kind:", app.ev("__kore.getDoc().kind"), "| reader hidden:", app.ev("!document.querySelector('#ocr').classList.contains('on')"), "| canvases left while in library:", app.ev("document.querySelectorAll('.pg>canvas').length"), "| rail removed:", app.ev("!document.querySelector('#rail')"), "| rss:", app.rss())
     app.ev("(()=>{const s=document.querySelector('#lscope'); s.value='all'; s.dispatchEvent(new Event('change'));const q=document.querySelector('#lq'); q.value='pdf'; q.dispatchEvent(new Event('input'))})()"); time.sleep(3)
     names = lambda: app.ev("[...document.querySelectorAll('#llist .row .t')].slice(0,12).map(x=>x.textContent).join('|')")
     n1 = names(); time.sleep(2.5); n2 = names()
     say("[library: first rows while the search streams] unchanged:", n1 == n2, "| rows:", app.ev("document.querySelectorAll('#llist .row').length"), "| status:", app.ev("document.querySelector('#lstat').textContent"))
     time.sleep(6); say("[library after long search] rss:", app.rss(), "| rows in DOM:", app.ev("document.querySelectorAll('#llist .row').length"))
     app.ev("document.querySelector('#lqx').click()"); app.ev("(()=>{const s=document.querySelector('#lscope'); s.value='here'; s.dispatchEvent(new Event('change'))})()"); time.sleep(1)
-    app.ev("document.querySelector('[data-screen=ocr]').click()"); time.sleep(2)
 @step("library")
 def _():
-    app.ev("document.querySelector('[data-screen=library]').click()"); time.sleep(1.5)
+    app.ev("__kore.openLib(true)"); time.sleep(1)
     app.ev(f"(()=>{{const i=document.querySelector('#lpath'); i.value={json.dumps(SAMPLES)}; i.dispatchEvent(new KeyboardEvent('keydown',{{key:'Enter'}}))}})()"); time.sleep(2)
     say("[library] status:", app.ev("document.querySelector('#lstat').textContent"), "| rows:", app.ev("document.querySelectorAll('#llist .row').length"))
-    rect = app.ev("(()=>{const r=document.querySelectorAll('#llist .row')[2].getBoundingClientRect();return JSON.stringify([r.left+r.width/2,r.top+r.height/2])})()"); x, y = json.loads(rect)
-    app.click(x, y, 1); time.sleep(.5)
-    sel1 = app.ev("[...document.querySelectorAll('#llist .row')].map((r,i)=>r.classList.contains('sel')?i:-1).filter(i=>i>=0).join(',')")
-    time.sleep(.4); sel2 = app.ev("[...document.querySelectorAll('#llist .row')].map((r,i)=>r.classList.contains('sel')?i:-1).filter(i=>i>=0).join(',')")
-    say("[library single click] selected row index (should be 2 and stay):", sel1, "->", sel2)
-    n0 = app.ev("__kore.docs.length"); app.click(x, y, 2); time.sleep(3)
-    say("[library double click] tabs before/after:", n0, app.ev("__kore.docs.length"), "| opened:", app.ev("__kore.getDoc().name"), "| switched to reader:", app.ev("document.querySelector('#ocr').classList.contains('on')"))
-    app.ev("document.querySelector('[data-screen=library]').click()"); time.sleep(1)
-    app.ev("document.querySelector('#llist .hdr .h[data-k=c]').click()"); time.sleep(.5); say("[library sort by creation date] header marked:", app.ev("document.querySelector('#llist .hdr .h[data-k=c]').textContent"))
-    app.ev("document.querySelector('#llist .hdr .h[data-k=n]').click()")
-    app.shot("11-library"); app.ev("document.querySelector('#lview').click()"); time.sleep(5); app.shot("12-library-grid"); app.ev("document.querySelector('#lview').click()")
-    app.ev("(()=>{const s=document.querySelector('#lscope'); s.value='all'; s.dispatchEvent(new Event('change'))})()")
-    app.ev("(()=>{const q=document.querySelector('#lq'); q.value='002_p3'; q.dispatchEvent(new Event('input'))})()"); time.sleep(5)
-    say("[library search all drives] status:", app.ev("document.querySelector('#lstat').textContent"))
-    app.ev("document.querySelector('[data-screen=ocr]').click()"); time.sleep(1)
+    ROW = "(()=>{const r=document.querySelectorAll('#llist .row')[2].getBoundingClientRect();return JSON.stringify([r.left,r.top,r.width,r.height])})()"
+    r0 = json.loads(app.ev(ROW)); x, y = r0[0] + r0[2] / 2, r0[1] + r0[3] / 2
+    app.click(x, y, 1); time.sleep(.6); r1 = json.loads(app.ev(ROW))
+    say("[library list: click] row rect before/after:", [round(v) for v in r0], [round(v) for v in r1], "| moved:", r0 != r1, "| position:", app.ev("getComputedStyle(document.querySelectorAll('#llist .row')[2]).position"), "| selected:", app.ev("document.querySelectorAll('#llist .row.sel').length"))
+    app.ev("document.querySelector('#lview').click()"); time.sleep(4)
+    TILE = "(()=>{const r=document.querySelectorAll('#llist .tile')[1].getBoundingClientRect();return JSON.stringify([r.left,r.top,r.width,r.height])})()"
+    t0 = json.loads(app.ev(TILE)); app.click(t0[0] + t0[2] / 2, t0[1] + t0[3] / 2, 1); time.sleep(.6); t1 = json.loads(app.ev(TILE))
+    say("[library grid: click] tile rect before/after:", [round(v) for v in t0], [round(v) for v in t1], "| moved:", t0 != t1, "| position:", app.ev("getComputedStyle(document.querySelectorAll('#llist .tile')[1]).position"))
+    app.shot("12-library-grid"); app.ev("document.querySelector('#lview').click()"); time.sleep(1)
+    app.ev("document.querySelector('#llist .hdr .h[data-k=c]').click()"); time.sleep(.5); say("[library sort by creation date] header:", app.ev("document.querySelector('#llist .hdr .h[data-k=c]').textContent")); app.ev("document.querySelector('#llist .hdr .h[data-k=n]').click()"); time.sleep(.5)
+    app.shot("11-library")
+    r0 = json.loads(app.ev(ROW)); x, y = r0[0] + r0[2] / 2, r0[1] + r0[3] / 2
+    n0 = app.ev("__kore.docs.length"); k0 = app.ev("__kore.getDoc().kind"); app.click(x, y, 2); time.sleep(3)
+    say("[library double click] tabs before/after:", n0, app.ev("__kore.docs.length"), "| active before/after:", k0, "->", app.ev("__kore.getDoc().kind + ':' + __kore.getDoc().name"), "| the library tab was replaced (no lib tab left):", app.ev("!__kore.docs.some(d=>d.kind==='lib')"))
+@step("plus-tab")
+def _():
+    n0 = app.ev("__kore.docs.length"); app.ev("document.querySelector('#newTab').click()"); time.sleep(1.2)
+    say("[+ button] tabs", n0, "->", app.ev("__kore.docs.length"), "| active:", app.ev("__kore.getDoc().kind"), "| library visible:", app.ev("document.querySelector('#library').classList.contains('on')"), "| tab title:", app.ev("document.querySelector('.tab[aria-selected=true] .n').textContent"))
+    app.ev(f"(()=>{{const i=document.querySelector('#lpath'); i.value={json.dumps(SAMPLES)}; i.dispatchEvent(new KeyboardEvent('keydown',{{key:'Enter'}}))}})()"); time.sleep(2)
+    app.ev("document.querySelectorAll('#llist .row').forEach(r=>{if(r.textContent.includes('sample.pdf'))r.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))})"); time.sleep(3)
+    say("[open from the new tab] tabs:", app.ev("__kore.docs.length"), "| the new tab now holds:", app.ev("__kore.getDoc().kind+':'+__kore.getDoc().name"))
+@step("fit-toggle")
+def _():
+    f0 = app.ev("__kore.getDoc().fit"); app.ev("document.querySelector('#fitBtn').click()"); time.sleep(1); f1 = app.ev("__kore.getDoc().fit"); z1 = app.ev("__kore.getDoc().zoom"); t1 = app.ev("document.querySelector('#fitBtn').title")
+    app.ev("document.querySelector('#fitBtn').click()"); time.sleep(1); say("[fit button] fit:", f0, "->", f1, "->", app.ev("__kore.getDoc().fit"), "| zoom at 'page':", z1, "| tooltip after first click:", t1, "| old buttons gone:", app.ev("!document.querySelector('#fitW')&&!document.querySelector('#fitP')"))
+@step("drawer-resize")
+def _():
+    app.ev("document.querySelector('#openSettings').click()"); time.sleep(1.2); w0 = app.ev("document.querySelector('#drawer').getBoundingClientRect().width")
+    g = json.loads(app.ev("(()=>{const r=document.querySelector('#dgrip').getBoundingClientRect();return JSON.stringify([r.left+r.width/2,r.top+r.height/2])})()")); 
+    for t, x in (("mousePressed", g[0]), ("mouseMoved", g[0] + 120), ("mouseMoved", g[0] + 260), ("mouseReleased", g[0] + 260)): app.call("Input.dispatchMouseEvent", {"type": t, "x": x, "y": g[1], "button": "left", "buttons": 1, "clickCount": 1}); time.sleep(.15)
+    time.sleep(.5); say("[settings width] before/after drag:", round(w0), round(app.ev("document.querySelector('#drawer').getBoundingClientRect().width")), "| saved in settings:", app.ev("__kore.cfg.dw")); app.shot("16-settings-wide"); app.ev("document.querySelector('#closeSettings').click()")
 @step("position-memory")
 def _():
     app.ev("document.querySelector('.tab[title$=\"links.pdf\"]').click()"); time.sleep(2)

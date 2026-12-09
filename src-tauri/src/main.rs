@@ -298,7 +298,12 @@ fn main() {
             if let Ok(i) = tauri::image::Image::from_bytes(include_bytes!("../icons/icon.png")) { w = w.icon(i)?; }
             if let Some(d) = portable_dir() { w = w.data_directory(d); }
             // test builds: expose the page over the DevTools protocol so CI can drive the real app
-            if let Ok(port) = std::env::var("KORE_DEBUG_PORT") { w = w.additional_browser_args(&format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={} --remote-allow-origins=*", port)); }
+            {
+                let mut args = String::from("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection");
+                if let Ok(x) = std::env::var("KORE_WV_ARGS") { args.push(' '); args.push_str(&x); } // memory experiments
+                if let Ok(port) = std::env::var("KORE_DEBUG_PORT") { args.push_str(&format!(" --remote-debugging-port={} --remote-allow-origins=*", port)); }
+                w = w.additional_browser_args(&args);
+            }
             let win = w.build()?;
             // restore the size / position / maximised state of the last session (if it is still on a connected screen)
             if let Some(st) = sysx::win_load() {

@@ -210,7 +210,7 @@ kbd{font:12px var(--ui);padding:1px 6px;border-radius:5px;border:1px solid var(-
 .range{display:flex;gap:var(--s2);padding:2px 0 4px}
 .range input{flex:1;height:var(--h);border:1px solid var(--outlineVariant);border-radius:var(--r);background:var(--reader);color:var(--onSurface);padding:0 10px;font:inherit}
 #scroller.region{cursor:crosshair} #scroller.region .pg{cursor:crosshair}
-.sel{position:absolute;z-index:6;border:2px dashed var(--primary);background:color-mix(in srgb,var(--primary) 15%,transparent);pointer-events:none}
+.rsel{position:absolute;z-index:6;border:2px dashed var(--primary);background:color-mix(in srgb,var(--primary) 15%,transparent);pointer-events:none}
 .pg.err::after{content:"הטעינה נכשלה — לחץ לניסיון חוזר";position:absolute;inset:0;display:grid;place-items:center;color:#555;font-size:14px;cursor:pointer;background:#f6f6f6}
 .pg.ld::after{content:"";position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border-radius:50%;border:3px solid #ddd;border-top-color:var(--primary);animation:spin .9s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -380,3 +380,44 @@ button.tile2,label.tile2{cursor:pointer} button.tile2:hover,label.tile2:hover{ba
 .kcard h4{margin:0 0 6px;font-size:14px;font-weight:600;color:var(--primary)}
 .spages .about{text-align:center;margin:var(--s5) 0 0;padding:0}
 .spages .pad{padding:var(--s2) 6px}
+
+/* ===================== 0.0.11: softer, rounder, more colour (Otzaria / Material 3 feel) ===================== */
+:root{--r:14px;--gutter:color-mix(in srgb,var(--primary) 8%,var(--surfaceContainerLow))}
+:root.dark{--gutter:color-mix(in srgb,var(--primary) 9%,#1a1a1a)}
+#screens{border-radius:0;background:var(--gutter)}
+body.inlib #ocr{display:none}
+.card{border-radius:18px;border:1px solid color-mix(in srgb,var(--onSurface) 7%,transparent);box-shadow:0 1px 2px #0002,0 6px 16px -10px #0004}
+#ocr,#library{gap:8px;padding:8px}.work{gap:8px}
+.vbar{border-radius:18px;background:color-mix(in srgb,var(--primaryContainer) 42%,var(--panel));box-shadow:0 1px 2px #0002}
+.bar{background:color-mix(in srgb,var(--primaryContainer) 22%,var(--panel))}
+.rec,.side-head,.lib-status{background:color-mix(in srgb,var(--primaryContainer) 22%,var(--panel))}
+.btn{border-radius:calc(var(--h)/2);padding:0 calc(var(--s4) + 2px)}
+.icon-btn{border-radius:calc(var(--h)/2)} .icon-btn[aria-pressed=true]{background:var(--primaryContainer);color:var(--onPrimaryContainer)}
+.btn.filled{box-shadow:0 1px 3px #0003}
+select,input[type=text],input[type=number],input[type=search],#range,.sbar input,.lib-nav .path{border-radius:12px}
+.lib-search{border-radius:26px;height:44px;box-shadow:0 1px 3px #0002}
+.act{border-radius:14px} .seg{border-radius:14px} .stabs{border-radius:14px} .stabs button{border-radius:11px}
+.chip{border-radius:16px}
+.tab{border-radius:12px 12px 0 0}
+.tab[aria-selected=true]::after{inset-inline:-12px;height:12px;background:radial-gradient(circle at 0 0,transparent 11.5px,var(--gutter) 12px) left bottom/12px 12px no-repeat,radial-gradient(circle at 100% 0,transparent 11.5px,var(--gutter) 12px) right bottom/12px 12px no-repeat}
+.th{border-radius:16px;padding:10px} .th[aria-current=true]{background:color-mix(in srgb,var(--primaryContainer) 70%,transparent);border-color:var(--primary)}
+.th .pic{border-radius:6px;box-shadow:0 1px 6px #0004}
+.pg{border-radius:3px;box-shadow:0 2px 14px #0003}
+.tile{border-radius:16px} .tile.sel{background:var(--primaryContainer);outline:2px solid var(--primary)}
+.tile canvas{border-radius:6px}
+.details .row{border-radius:12px;margin:0 6px} .details .row.sel{background:var(--primaryContainer);color:var(--onPrimaryContainer)}
+.lib-tree .node{border-radius:12px;height:32px} .lib-tree .node.cur{background:var(--primaryContainer);color:var(--onPrimaryContainer)}
+.lib-tree h4{font-size:12.5px;letter-spacing:.2px}
+.ctxmenu{border-radius:16px;box-shadow:0 8px 30px #0005}
+.float{border-radius:28px}
+.oi{border-radius:12px} .hit{border-radius:12px}
+#drawer{border-radius:0 24px 24px 0}
+.drawer-head{border-radius:0 24px 0 0}
+.tiles{background:var(--surfaceContainerLow);border-radius:22px;padding:6px 16px;border:1px solid color-mix(in srgb,var(--onSurface) 6%,transparent)}
+.tile2:last-child{border-bottom:0} .ff-prev{border-radius:16px}
+.kcard{border-radius:18px}
+.dgrip{position:absolute;top:0;bottom:0;right:-6px;width:12px;cursor:ew-resize;z-index:6;touch-action:none}
+.dgrip::after{content:"";position:absolute;top:50%;left:4px;width:4px;height:56px;margin-top:-28px;border-radius:2px;background:color-mix(in srgb,var(--onSurface) 28%,transparent);opacity:0;transition:opacity .15s}
+.dgrip:hover::after,.dgrip:focus-visible::after,#drawer.sizing .dgrip::after{opacity:1}
+#drawer.sizing{transition:none;user-select:none}
+.settings-body{display:none}

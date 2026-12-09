@@ -93,6 +93,7 @@ async function loadPdfLib() {
 const hashKey = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 const isImgExt = e => ['png', 'jpg', 'jpeg', 'tif', 'tiff', 'bmp', 'webp'].includes(e);
 const newDoc = o => Object.assign({ id: nid++, name: '', path: null, kind: 'img', srcs: [], pages: [], zoom: 1, fit: cfg.fit, spread: cfg.spread, page: 0, text: '', edited: false, loaded: false, pdf: null, _pp: {}, key: null, v: null }, o);
+const newLibTab = () => newDoc({ kind: 'lib', name: 'ספרייה', loaded: false, fit: null });
 const bytesOfSrc = async s => s.path ? S.readFile(s.path) : new Uint8Array(await s.file.arrayBuffer());
 
 // per-book reading position, kept for good (not just between two launches)
@@ -156,37 +157,53 @@ async function restoreResults(d) {
 }
 async function persistResults(d) { if (!d.key || !d.loaded || !d._resDirty) return; d._resDirty = false; await S.storeSet('res_' + d.key, d.pages.map(p => p.result ? { r: p.result, t: p.text } : null)); }
 
+/** New documents take the place of the library tab they were opened from (same tab); otherwise they are appended. */
+function placeDocs(list) {
+  const libIdx = doc()?.kind === 'lib' ? cur : -1;
+  if (libIdx >= 0 && list.length) { docs.splice(libIdx, 1, ...list); } else docs.push(...list);
+  return docs.indexOf(list[list.length - 1]);
+}
 async function openPaths(paths, activate = true) {
   paths = paths.filter(Boolean); if (!paths.length) return;
-  const pdfs = paths.filter(p => S.fileExt(p) === 'pdf'), imgs = paths.filter(p => isImgExt(S.fileExt(p))), made = [];
-  for (const p of pdfs) { const ex = docs.findIndex(d => d.path === p); if (ex >= 0) { made.push(ex); continue; } docs.push(newDoc({ name: S.fileName(p), path: p, kind: 'pdf', srcs: [{ path: p }], key: hashKey(p) })); made.push(docs.length - 1); }
-  if (imgs.length === 1) { const p = imgs[0], ex = docs.findIndex(d => d.path === p); if (ex >= 0) made.push(ex); else { docs.push(newDoc({ name: S.fileName(p), path: p, kind: 'img', srcs: [{ path: p }], key: hashKey(p) })); made.push(docs.length - 1); } }
-  else if (imgs.length > 1) { docs.push(newDoc({ name: `${S.fileName(imgs[0])} +${imgs.length - 1}`, kind: 'img', srcs: imgs.map(path => ({ path })), key: hashKey(imgs.join('|')) })); made.push(docs.length - 1); }
-  if (!made.length) return toast('סוג קובץ שאינו נתמך');
-  if (activate) { await select(made[made.length - 1]); screen('ocr'); } else renderTabs();
+  const pdfs = paths.filter(p => S.fileExt(p) === 'pdf'), imgs = paths.filter(p => isImgExt(S.fileExt(p))), fresh = []; let existing = -1;
+  for (const p of pdfs) { const ex = docs.findIndex(d => d.path === p); if (ex >= 0) { existing = ex; continue; } fresh.push(newDoc({ name: S.fileName(p), path: p, kind: 'pdf', srcs: [{ path: p }], key: hashKey(p) })); }
+  if (imgs.length === 1) { const p = imgs[0], ex = docs.findIndex(d => d.path === p); if (ex >= 0) existing = ex; else fresh.push(newDoc({ name: S.fileName(p), path: p, kind: 'img', srcs: [{ path: p }], key: hashKey(p) })); }
+  else if (imgs.length > 1) fresh.push(newDoc({ name: `${S.fileName(imgs[0])} +${imgs.length - 1}`, kind: 'img', srcs: imgs.map(path => ({ path })), key: hashKey(imgs.join('|')) }));
+  if (!fresh.length && existing < 0) return toast('סוג קובץ שאינו נתמך');
+  let target;
+  if (fresh.length) target = placeDocs(fresh);
+  else { target = existing; if (doc()?.kind === 'lib') { const lib = cur; docs.splice(lib, 1); if (target > lib) target--; } }
+  if (activate) await select(target); else renderTabs();
   schedSave();
 }
 async function openFiles(files, name) { // browser / clipboard files: no path, so they are not restored later
   files = [...files]; if (!files.length) return;
-  const isPdf = f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name), pdfs = files.filter(isPdf), imgs = files.filter(f => !isPdf(f));
-  for (const f of pdfs) docs.push(newDoc({ name: f.name, kind: 'pdf', srcs: [{ file: f }] }));
-  if (imgs.length) docs.push(newDoc({ name: name || (imgs.length > 1 ? `${imgs[0].name} +${imgs.length - 1}` : imgs[0].name), kind: 'img', srcs: imgs.map(file => ({ file })) }));
-  await select(docs.length - 1); screen('ocr');
+  const isPdf = f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name), pdfs = files.filter(isPdf), imgs = files.filter(f => !isPdf(f)), fresh = [];
+  for (const f of pdfs) fresh.push(newDoc({ name: f.name, kind: 'pdf', srcs: [{ file: f }] }));
+  if (imgs.length) fresh.push(newDoc({ name: name || (imgs.length > 1 ? `${imgs[0].name} +${imgs.length - 1}` : imgs[0].name), kind: 'img', srcs: imgs.map(file => ({ file })) }));
+  await select(placeDocs(fresh));
 }
+function openLibraryTab(reuse) {
+  const ex = reuse ? docs.findIndex(d => d.kind === 'lib') : -1;
+  if (ex >= 0) return select(ex);
+  docs.push(newLibTab()); return select(docs.length - 1);
+}
+function showKind(k) { $('#library').classList.toggle('on', k === 'lib'); $('#ocr').classList.toggle('on', k !== 'lib'); document.body.classList.toggle('inlib', k === 'lib'); }
 async function select(i) {
   const o = doc(); if (o?.v) { savePos(o); o.text = $('#text').value; V.activate(o, false); }
-  cur = i; const d = doc(); renderTabs(); $('#empty').hidden = !!d;
-  if (!d) { $('#text').value = ''; syncUI(); renderConf(); schedSave(); return; }
-  ensureView(d); $('#text').value = d.text || ''; renderConf();
+  cur = i; const d = doc(); renderTabs();
+  if (!d) { showKind('lib'); return; }
+  if (d.kind === 'lib') { showKind('lib'); docs.forEach(x => V.releaseAll(x)); lib?.show(); syncUI(); schedSave(); return; }
+  showKind('doc'); ensureView(d); $('#text').value = d.text || ''; renderConf();
   if (d.loaded) { V.activate(d, true); afterSwitch(); } else { syncUI(); await loadDoc(d); if (doc() === d && !d.loaded) syncUI(); }
   schedSave();
 }
 function afterSwitch() { const d = doc(); if (!d) return; showSideTab(cfg.sideTab); syncUI(); syncThumbSel(d); applyPageTheme(); fitToolbar(); V.refresh(d); }
 function closeTab(i) {
-  const [d] = docs.splice(i, 1); savePos(d); persistResults(d); flushPos(); closed.push({ ...d, v: null, pdf: null, _pp: {}, loaded: false, loading: null }); V.unmount(d);
-  while (closed.length > 10) closed.shift();
-  cur = docs.length ? Math.min(i, docs.length - 1) : -1;
-  if (cur >= 0) { const k = cur; cur = -1; select(k); } else { $('#empty').hidden = false; $('#text').value = ''; renderTabs(); renderConf(); syncUI(); schedSave(); }
+  const [d] = docs.splice(i, 1);
+  if (d.kind !== 'lib') { savePos(d); persistResults(d); flushPos(); closed.push({ ...d, v: null, pdf: null, _pp: {}, loaded: false, loading: null }); V.unmount(d); while (closed.length > 10) closed.shift(); }
+  if (!docs.length) { docs.push(newLibTab()); cur = -1; select(0); return; }
+  cur = Math.min(i, docs.length - 1); const k = cur; cur = -1; select(k);
 }
 function reopenTab() { const d = closed.pop(); if (d) { docs.push(d); select(docs.length - 1); } }
 
@@ -195,13 +212,13 @@ let saveT;
 function schedSave() { clearTimeout(saveT); saveT = setTimeout(saveSession, 900); }
 async function saveSession() {
   const o = doc(); if (o) { savePos(o); if (!$('#text').hidden) o.text = $('#text').value; }
-  const keep = docs.filter(d => d.srcs.every(s => s.path));
-  await S.storeSet('session', { cur: Math.max(0, keep.indexOf(o)), tabs: keep.map(d => ({ name: d.name, kind: d.kind, srcs: d.srcs.map(s => s.path), page: d.page, zoom: d.zoom, fit: d.fit, spread: d.spread, text: d.text, edited: d.edited, key: d.key })) });
+  const keep = docs.filter(d => d.kind === 'lib' || d.srcs.every(s => s.path));
+  await S.storeSet('session', { cur: Math.max(0, keep.indexOf(o)), tabs: keep.map(d => d.kind === 'lib' ? { kind: 'lib', name: d.name } : ({ name: d.name, kind: d.kind, srcs: d.srcs.map(s => s.path), page: d.page, zoom: d.zoom, fit: d.fit, spread: d.spread, text: d.text, edited: d.edited, key: d.key })) });
   flushPos(); for (const d of docs) persistResults(d);
 }
 async function restoreSession() {
-  const s = await S.storeGet('session'); if (!s || !Array.isArray(s.tabs) || !s.tabs.length) return false;
-  for (const t of s.tabs) docs.push(newDoc({ name: t.name, kind: t.kind, path: t.srcs.length === 1 ? t.srcs[0] : null, srcs: t.srcs.map(path => ({ path })), page: t.page || 0, zoom: t.zoom || 1, fit: t.fit ?? cfg.fit, spread: t.spread ?? cfg.spread, text: t.text || '', edited: !!t.edited, key: t.key }));
+  const s = await S.storeGet('session'); if (!s || !Array.isArray(s.tabs) || !s.tabs.length) return false; if (!s.tabs.some(t => t.kind !== 'lib')) return false;
+  for (const t of s.tabs) if (t.kind === 'lib') docs.push(newLibTab()); else docs.push(newDoc({ name: t.name, kind: t.kind, path: t.srcs.length === 1 ? t.srcs[0] : null, srcs: t.srcs.map(path => ({ path })), page: t.page || 0, zoom: t.zoom || 1, fit: t.fit ?? cfg.fit, spread: t.spread ?? cfg.spread, text: t.text || '', edited: !!t.edited, key: t.key }));
   await select(Math.min(s.cur || 0, docs.length - 1)); return true;
 }
 
@@ -211,7 +228,7 @@ function renderTabs() {
     const t = document.createElement('div');
     t.className = 'tab'; t.setAttribute('role', 'tab'); t.tabIndex = i === cur ? 0 : -1; t.dataset.i = i;
     t.setAttribute('aria-selected', i === cur); t.title = d.path || d.name;
-    t.innerHTML = `<span class="ti">${icon(d.kind === 'pdf' ? 'document_pdf' : 'image')}</span><span class="n"></span><button class="x" tabindex="-1" aria-label="סגירת הכרטיסייה" title="סגירה (Ctrl+W)">${icon('dismiss')}</button>`;
+    t.innerHTML = `<span class="ti">${icon(d.kind === 'lib' ? 'library' : d.kind === 'pdf' ? 'document_pdf' : 'image')}</span><span class="n"></span><button class="x" tabindex="-1" aria-label="סגירת הכרטיסייה" title="סגירה (Ctrl+W)">${icon('dismiss')}</button>`;
     t.querySelector('.n').textContent = d.name; el.append(t);
   });
   fitTabs();
@@ -225,14 +242,14 @@ function fitTabs() {
 
 // ---------- toolbar state
 function syncUI() {
-  const d = doc(), n = d?.pages.length || 0, ready = !!d?.loaded;
+  const d = doc(), n = d?.pages.length || 0, ready = !!d?.loaded && d.kind !== 'lib';
   $('#pageIn').value = n ? d.page + 1 : 0; $('#pageIn').max = n; $('#pageTotal').textContent = n;
   $('#side').hidden = !cfg.side || false; $('#sideToggle').setAttribute('aria-pressed', !!cfg.side);
   $('#prev').disabled = !ready || d.page <= 0; $('#next').disabled = !ready || d.page >= n - 1;
   $('#backJump').hidden = !(d?.v?.back?.length);
   $('#zLab').textContent = ready ? V.realPct(d) + '%' : '—';
-  for (const id of ['zIn', 'zOut', 'fitW', 'fitP', 'spreadBtn', 'pcolorBtn', 'zLab', 'ovToggle', 'regionBtn']) $('#' + id).disabled = !ready && id !== 'pcolorBtn';
-  $('#fitW').setAttribute('aria-pressed', d?.fit === 'width'); $('#fitP').setAttribute('aria-pressed', d?.fit === 'page');
+  for (const id of ['zIn', 'zOut', 'fitBtn', 'spreadBtn', 'pcolorBtn', 'zLab', 'ovToggle', 'regionBtn']) $('#' + id).disabled = !ready && id !== 'pcolorBtn';
+  { const toPage = d?.fit === 'width'; $('#fitBtn').innerHTML = icon(toPage ? 'page_fit' : 'arrow_autofit_width'); $('#fitBtn').title = toPage ? 'התאמה לעמוד שלם (Ctrl+8)' : 'התאמה לרוחב (Ctrl+9)'; $('#fitBtn').setAttribute('aria-label', $('#fitBtn').title); $('#fitBtn').setAttribute('aria-pressed', !!d?.fit); }
   const sp = d?.spread || 0; $('#spreadBtn').setAttribute('aria-pressed', sp !== 0); $('#spreadBtn').title = sp === 0 ? 'עמוד יחיד — לחצו לשני עמודים (Ctrl+2)' : sp === 1 ? 'שני עמודים — לחצו ל"שני עמודים, הראשון לבד"' : 'שני עמודים, הראשון לבד — לחצו לעמוד יחיד';
   $('#spreadBtn').innerHTML = icon(sp ? 'spread' : 'page1');
   for (const id of ['runAll', 'runPage', 'runRegion', 'runRange', 'rangeGo']) $('#' + id).disabled = busy || !ready || (cfg.op === 'extract' && d?.kind !== 'pdf');
@@ -370,7 +387,7 @@ let regionMode = false, sel = null;
 function setRegionMode(v) { regionMode = v; const s = sc(); s?.classList.toggle('region', v); $('#regionBtn').setAttribute('aria-pressed', v); $('#runRegion').setAttribute('aria-pressed', v); if (v) { if (!cfg.ocr) setOcr(true); toast('גררו על הדף כדי לסמן אזור לזיהוי (Esc לביטול)'); } else document.querySelectorAll('.scroller.region').forEach(x => x.classList.remove('region')); }
 $('#views').addEventListener('mousedown', e => {
   if (!regionMode || e.button !== 0) return; const pg = e.target.closest('.pg'); if (!pg) return; e.preventDefault();
-  const r = pg.getBoundingClientRect(), el = document.createElement('div'); el.className = 'sel'; pg.append(el); sel = { pg, r, x: e.clientX - r.left, y: e.clientY - r.top, el };
+  const r = pg.getBoundingClientRect(), el = document.createElement('div'); el.className = 'rsel'; pg.append(el); sel = { pg, r, x: e.clientX - r.left, y: e.clientY - r.top, el };
 });
 addEventListener('mousemove', e => {
   if (!sel) return; const x = Math.max(0, Math.min(sel.r.width, e.clientX - sel.r.left)), y = Math.max(0, Math.min(sel.r.height, e.clientY - sel.r.top));
@@ -415,11 +432,6 @@ function fillFonts() {
 }
 
 // ---------- screens, settings drawer
-function screen(n) {
-  cfg.screen = n; if (n === 'library') docs.forEach(d => V.releaseAll(d)); document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === n));
-  document.querySelectorAll('.rail-item').forEach(b => { b.classList.toggle('on', b.dataset.screen === n); if (b.dataset.screen === n) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-  if (n === 'ocr') { const d = doc(); if (d?.loaded) { V.layout(d); V.refresh(d, true); } fitToolbar(); } else lib?.show();
-}
 function buildSettings() {
   $('#swatches').innerHTML = SEEDS.map(([k, n, c]) => `<button class="sw${k === cfg.seed ? ' on' : ''}" data-k="${k}" title="${n}" aria-label="${n}" aria-pressed="${k === cfg.seed}" style="background:${c}">${k === cfg.seed ? icon('checkmark') : ''}</button>`).join('');
   $('#seedName').textContent = '· ' + SEEDS.find(s => s[0] === cfg.seed)[1];
@@ -428,10 +440,18 @@ function buildSettings() {
   $('#fontRange').value = cfg.font; $('#fsLab').textContent = cfg.font; $('#sofit').checked = cfg.sofit; $('#cols').checked = cfg.cols; $('#remember').checked = cfg.remember; $('#sideOn').checked = cfg.side; $('#ocrOn').checked = cfg.ocr; $('#hiddenFiles').checked = !!lib?.hidden();
   $('#spreadSel').value = cfg.spread; $('#fitSel').value = cfg.fit; $('#pcSel').value = cfg.pcolor; fillFonts();
 }
+const clampDw = w => Math.max(380, Math.min(innerWidth * .96, w));
+(function () {
+  const dr = $('#drawer'), g = $('#dgrip'); let on = false;
+  g.addEventListener('pointerdown', e => { on = true; g.setPointerCapture(e.pointerId); dr.classList.add('sizing'); e.preventDefault(); });
+  g.addEventListener('pointermove', e => { if (!on) return; const w = clampDw(e.clientX - dr.getBoundingClientRect().left); dr.style.width = w + 'px'; });
+  const end = () => { if (!on) return; on = false; dr.classList.remove('sizing'); cfg.dw = Math.round(dr.getBoundingClientRect().width); save(); }; g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+  g.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const w = clampDw(dr.getBoundingClientRect().width + (e.key === 'ArrowRight' ? 24 : -24)); dr.style.width = w + 'px'; cfg.dw = Math.round(w); save(); } });
+})();
 let lastFocus;
 function openDrawer(v = true) {
   const dr = $('#drawer'); if (v === dr.classList.contains('open')) return;
-  if (v) { lastFocus = document.activeElement; buildSettings(); }
+  if (v) { lastFocus = document.activeElement; buildSettings(); if (cfg.dw) dr.style.width = clampDw(cfg.dw) + 'px'; }
   dr.classList.toggle('open', v); dr.setAttribute('aria-hidden', !v); $('#scrim').hidden = !v;
   if (v) setTimeout(() => $('#closeSettings').focus(), 60); else lastFocus?.focus?.();
 }
@@ -470,7 +490,7 @@ $('#moreBtn').innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="
 // ---------- events
 hydrate(document);
 const pickOpen = async () => { if (S.native) { const f = await S.pickFiles(); if (f?.length) openPaths(f); } else $('#file').click(); };
-$('#newTab').onclick = $('#pick').onclick = $('#add2').onclick = pickOpen; $('#goLib').onclick = () => screen('library');
+$('#pick').onclick = $('#add2').onclick = pickOpen; $('#newTab').onclick = () => openLibraryTab();
 $('#file').onchange = e => { openFiles(e.target.files); e.target.value = ''; };
 $('#tabs').onclick = e => { const x = e.target.closest('.x'), t = e.target.closest('.tab'); if (!t) return; if (x) closeTab(+t.dataset.i); else select(+t.dataset.i); };
 $('#tabs').onauxclick = e => { const t = e.target.closest('.tab'); if (t && e.button === 1) closeTab(+t.dataset.i); };
@@ -492,7 +512,7 @@ $('#backJump').onclick = () => { const d = doc(); if (d?.v) V.goBack(d); };
 const zoomBy = f => { const d = doc(); if (d?.loaded) { V.setZoom(d, d.zoom * f); syncUI(); savePosSoon(d); } };
 $('#zIn').onclick = () => zoomBy(1.2); $('#zOut').onclick = () => zoomBy(1 / 1.2);
 const fit = m => { const d = doc(); if (d?.loaded) { V.setFit(d, m); syncUI(); savePosSoon(d); } };
-$('#fitW').onclick = () => fit('width'); $('#fitP').onclick = () => fit('page');
+$('#fitBtn').onclick = () => fit(doc()?.fit === 'width' ? 'page' : 'width');
 const actualPct = pct => { const d = doc(), p = d.pages[0]; V.setZoom(d, pct / 100 * p.w * 96 / 72 / V.baseW(d)); syncUI(); savePosSoon(d); };
 $('#zLab').onclick = () => { const d = doc(); if (!d?.loaded) return; popMenu($('#zmenu'), $('#zLab'), [{ label: 'התאמה לרוחב', run: () => fit('width'), on: d.fit === 'width' }, { label: 'התאמה לעמוד שלם', run: () => fit('page'), on: d.fit === 'page' }, '-', ...[50, 75, 100, 125, 150, 200, 300, 400].map(p => ({ label: p + '%', run: () => actualPct(p) }))]); };
 $('#spreadBtn').onclick = () => setSpread(((doc()?.spread || 0) + 1) % 3);
@@ -544,7 +564,6 @@ $('#pcSel').innerHTML = Object.entries(PAGE_THEMES).map(([k, t]) => `<option val
 $('#hiddenFiles').onchange = e => lib.setHidden(e.target.checked);
 $('#clearRecent').onclick = () => { lib.clearHistory(); toast('האחרונים וההיסטוריה נוקו'); };
 $('#clearRes').onclick = async () => { const n = await S.storeClear('res_'); docs.forEach(d => { d._resDirty = false; }); toast(`נמחקו ${n} קובצי תוצאות זיהוי שמורים`); };
-document.querySelectorAll('.rail-item').forEach(b => b.onclick = () => { screen(b.dataset.screen); save(); });
 async function pasteImg(items) {
   const fs = [];
   for (const it of items) for (const ty of it.types) if (ty.startsWith('image/')) fs.push(new File([await it.getType(ty)], 'הדבקה.png', { type: ty }));
@@ -555,7 +574,7 @@ addEventListener('paste', e => { if (e.target.closest?.('textarea,input')) retur
 addEventListener('contextmenu', e => { if (!e.target.closest('textarea,input')) e.preventDefault(); });
 const typing = t => t.closest?.('textarea,input,select,[contenteditable]');
 addEventListener('keydown', e => {
-  const c = e.ctrlKey || e.metaKey, code = e.code, d = doc(), inOcr = cfg.screen === 'ocr', drawerOpen = $('#drawer').classList.contains('open');
+  const c = e.ctrlKey || e.metaKey, code = e.code, d = doc(), inOcr = !!d && d.kind !== 'lib', drawerOpen = $('#drawer').classList.contains('open');
   if (code === 'F11') { e.preventDefault(); return toggleFs(); }
   if (code === 'F5' && inOcr) { e.preventDefault(); return V.refresh(d, true); }
   if (code === 'Escape') { if (drawerOpen) { e.preventDefault(); return openDrawer(false); } if (regionMode) return setRegionMode(false); if (document.body.classList.contains('fs')) return toggleFs(); }
@@ -574,12 +593,12 @@ addEventListener('keydown', e => {
   if (code === 'Enter') { e.preventDefault(); run('all'); }
   else if (code === 'KeyO' && e.shiftKey) { e.preventDefault(); run('cur'); }
   else if (code === 'KeyA' && e.shiftKey) { e.preventDefault(); setRegionMode(!regionMode); }
-  else if (code === 'KeyF' && e.shiftKey) { e.preventDefault(); screen('library'); setTimeout(() => $('#lq')?.focus(), 50); }
+  else if (code === 'KeyF' && e.shiftKey) { e.preventDefault(); openLibraryTab(true); setTimeout(() => $('#lq')?.focus(), 80); }
   else if (code === 'KeyF') { e.preventDefault(); if (inOcr) openSearch(); else $('#lq')?.focus(); }
   else if (code === 'KeyO') { e.preventDefault(); pickOpen(); }
   else if (code === 'KeyW') { e.preventDefault(); if (e.shiftKey) { while (docs.length) closeTab(docs.length - 1); } else if (cur >= 0) closeTab(cur); }
   else if (code === 'KeyT' && e.shiftKey) { e.preventDefault(); reopenTab(); }
-  else if (code === 'KeyR') { e.preventDefault(); screen('ocr'); }
+  else if (code === 'KeyT') { e.preventDefault(); openLibraryTab(); }
   else if (code === 'KeyE') { e.preventDefault(); setOcr(); }
   else if (code === 'Comma') { e.preventDefault(); openDrawer(!drawerOpen); }
   else if (code === 'KeyL' && e.shiftKey) { e.preventDefault(); setSide(); }
@@ -610,11 +629,11 @@ const lib = initLibrary({ root: $('#library'), open: p => openPaths(p), toast, g
 (async () => {
   const stored = await S.storeGet('cfg'); if (stored) { cfg = { ...cfg, ...stored }; } // survives even if localStorage is cleared
   posMap = (await S.storeGet('pos')) || {};
-  applyTheme(); applyPageTheme(); fillFonts(); fillSelects(); syncEngineUi(); setView('edit'); screen(cfg.screen === 'library' ? 'library' : 'ocr'); syncUI(); showSideTab(cfg.sideTab);
+  applyTheme(); applyPageTheme(); fillFonts(); fillSelects(); syncEngineUi(); setView('edit'); $('#empty').hidden = true; syncUI(); showSideTab(cfg.sideTab);
   S.listFonts().then(l => { sysFonts = l; fillFonts(); });
   const args = await S.launchArgs(), detecting = detect();
   const restored = await restoreSession();
-  if (args.length) await openPaths(args); else if (!restored && cfg.screen !== 'library') screen('library');
+  if (args.length) await openPaths(args); else if (!restored) await openLibraryTab();
   await detecting;
 })();
 applyTheme(); renderTabs(); $('#range').value = ''; $('#pcolorBtn').innerHTML = icon('palette');
@@ -625,12 +644,12 @@ applyTheme(); renderTabs(); $('#range').value = ''; $('#pcolorBtn').innerHTML = 
   if (h.includes('dark')) { cfg.mode = 'dark'; applyTheme(); }
   if (h.includes('compact')) { cfg.dens = 'compact'; applyTheme(); }
   window.__kore = {
-    cfg, docs, run, select, openPaths, getDoc: doc, avail: () => avail, busy: () => busy, applyTheme, how: () => oneocrHow, err: () => oneocrErr, V, S, setOcr, setSpread, setPcolor, flushPos, posMap: () => posMap, saveSession, openSearch,
+    cfg, docs, run, select, openPaths, getDoc: doc, avail: () => avail, busy: () => busy, applyTheme, how: () => oneocrHow, err: () => oneocrErr, V, S, setOcr, setSpread, openLib: openLibraryTab, setPcolor, flushPos, posMap: () => posMap, saveSession, openSearch,
     region: async (i, r) => { const d = doc(), res = await ocrOne(d, i, r); finishPage(d, i, res, true); },
     spdfTest: async () => { const d = doc(); if (d.kind === 'pdf') d.bytes = await bytesOfSrc(d.srcs[0]); const r = await E.searchablePdf(d, V.pdfPage), lib = await loadPdfLib(), pdf = await lib.getDocument({ data: r.bytes.slice() }).promise; const t = await E.embeddedText(await pdf.getPage(1)); d.bytes = null; return { pages: r.pages, words: r.words, size: r.bytes.length, text: t.slice(0, 160) }; },
   };
   if (h.includes('settings')) setTimeout(() => openDrawer(true), 300);
-  if (h.includes('library')) setTimeout(() => screen('library'), 300);
+  if (h.includes('library')) setTimeout(() => openLibraryTab(true), 300);
   const o = h.find(x => x.startsWith('open='));
   if (o) setTimeout(async () => { const r = await fetch(o.slice(5)); await openFiles([new File([await r.blob()], o.slice(5), { type: 'application/pdf' })]); if (h.includes('run')) { cfg.engine = 'wasm'; await run('all'); } }, 400);
 }

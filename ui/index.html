@@ -11,7 +11,7 @@
 <header id="titlebar" data-tauri-drag-region>
   <img id="logo" src="icon.png" alt="" draggable="false" data-tauri-drag-region>
   <div id="tabs" role="tablist" aria-label="מסמכים פתוחים"></div>
-  <button id="newTab" class="icon-btn" title="פתיחת קבצים (Ctrl+O)" aria-label="פתיחת קבצים" data-i="add"></button>
+  <button id="newTab" class="icon-btn" title="כרטיסייה חדשה: ספרייה (Ctrl+T)" aria-label="כרטיסייה חדשה" data-i="add"></button>
   <span class="grow" data-tauri-drag-region></span>
   <button id="openSettings" class="icon-btn big" title="הגדרות (Ctrl+,)" aria-label="הגדרות" data-i="settings"></button>
   <div id="winctl" hidden>
@@ -22,10 +22,6 @@
 </header>
 
 <div id="shell">
-<nav id="rail" aria-label="ניווט ראשי">
-  <button class="rail-item" data-screen="library" title="ספרייה — סייר קבצים וחיפוש (Ctrl+Shift+F)"><span class="pill" data-i="library"></span><span class="lbl">ספרייה</span></button>
-  <button class="rail-item on" data-screen="ocr" title="קריאה (Ctrl+R)"><span class="pill" data-i="book_open"></span><span class="lbl">קריאה</span></button>
-</nav>
 <div id="screens">
 <section id="library" class="screen" aria-label="ספרייה"></section>
 <main id="ocr" class="screen on" aria-label="קריאה וזיהוי">
@@ -43,8 +39,7 @@
         <button class="icon-btn" id="zOut" title="הקטנה (Ctrl+-)" aria-label="הקטנה" data-i="zoom_out"></button>
         <button class="btn text zlab" id="zLab" title="בחירת הגדלה" aria-haspopup="menu">100%</button>
         <button class="icon-btn" id="zIn" title="הגדלה (Ctrl+=)" aria-label="הגדלה" data-i="zoom_in"></button>
-        <button class="icon-btn" id="fitW" data-pri="2" title="התאמה לרוחב (Ctrl+9)" aria-label="התאמה לרוחב" data-i="arrow_autofit_width"></button>
-        <button class="icon-btn" id="fitP" data-pri="5" title="התאמה לעמוד שלם (Ctrl+8)" aria-label="התאמה לעמוד שלם" data-i="page_fit"></button>
+        <button class="icon-btn" id="fitBtn" data-pri="2" title="התאמה לעמוד שלם (Ctrl+8)" aria-label="התאמה לעמוד שלם או לרוחב" data-i="page_fit"></button>
       </div>
       <div class="grp">
         <button class="icon-btn" id="spreadBtn" data-pri="6" title="תצוגת שני עמודים (Ctrl+2)" aria-label="תצוגת שני עמודים" aria-pressed="false"></button>
@@ -150,6 +145,7 @@
 
 <div id="scrim" hidden></div>
 <aside id="drawer" aria-label="הגדרות" aria-hidden="true">
+  <div id="dgrip" class="dgrip" role="separator" aria-orientation="vertical" aria-label="שינוי רוחב חלונית ההגדרות (גררו)" tabindex="0" title="גררו לשינוי הרוחב"></div>
   <div class="drawer-head"><h1>הגדרות</h1><button class="icon-btn" id="closeSettings" title="סגירה (Esc)" aria-label="סגירת ההגדרות" data-i="dismiss"></button></div>
   <div class="spages noscroll" id="spages">
     <section class="sgroup"><h2>הגדרות עיצוב</h2>
@@ -220,7 +216,7 @@
         </tbody></table></div>
       </div>
     </section>
-    <p class="muted about"><img src="icon.png" alt="" width="48" height="48"><br>Kore OCR <span id="ver" dir="ltr">0.0.10</span></p>
+    <p class="muted about"><img src="icon.png" alt="" width="48" height="48"><br>Kore OCR <span id="ver" dir="ltr">0.0.11</span></p>
   </div>
 </aside>
 <div id="tip" role="tooltip" hidden></div>
