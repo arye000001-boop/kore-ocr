@@ -490,7 +490,6 @@ body.imm.idle,body.imm.idle *{cursor:none!important}
 /* ===== 0.0.12b ===== */
 /* settings: full height of the window, still detached a little from the left edge; the window buttons stay above it */
 #drawer{top:12px;bottom:12px;border-radius:var(--rl)}
-#winctl{position:relative;z-index:25}
 .drawer-head{justify-content:flex-start;gap:var(--s3)}
 .drawer-head h1{flex:1}
 
@@ -509,5 +508,3 @@ body.imm.idle,body.imm.idle *{cursor:none!important}
 .details .row:hover:not(.sel),.lib-tree .node:hover:not(.cur){background:color-mix(in srgb,var(--primary) 6%,transparent)}
 .tile.sel{background:var(--sel);outline:1.5px solid color-mix(in srgb,var(--primary) 65%,transparent)}
 
-/* settings header: close button on the start side so it never sits under the window buttons */
-.drawer-head .icon-btn{order:-1}

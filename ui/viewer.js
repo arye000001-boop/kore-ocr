@@ -98,7 +98,7 @@ export async function learn(d, i) {
 
 /** Draws page i into a NEW canvas of the requested pixel width. */
 async function paint(d, i, px, ms = 120000) {
-  await learn(d, i);
+  await learn(d, i); const t0 = performance.now();
   const p = d.pages[i], h = Math.max(1, Math.round(px * p.h / p.w)), cv = document.createElement('canvas'); cv.width = px; cv.height = h;
   const g = cv.getContext('2d', TUNE.sw ? { alpha: false, willReadFrequently: true } : { alpha: false }); // sw: plain memory instead of a GPU-backed surface g.fillStyle = '#fff'; g.fillRect(0, 0, px, h);
   try {
@@ -107,6 +107,7 @@ async function paint(d, i, px, ms = 120000) {
       try { await withTimeout(task.promise, ms, () => task.cancel()); } finally { try { pp.cleanup(); } catch {} }
     } else { const bm = await getBitmap(d, i); g.imageSmoothingQuality = 'high'; g.drawImage(bm, 0, 0, px, h); }
   } catch (e) { blank(cv); throw e; }
+  if (performance.now() - t0 > 700) d.pages[i].heavy = true; // e.g. one huge picture drawn many times: never pay for a second, preview pass
   return cv;
 }
 export const paintForOcr = (d, i, px) => enqueue(d.id + ':ocr:' + i + ':' + Math.random(), -1, () => paint(d, i, px, 180000));
@@ -205,7 +206,7 @@ async function ensure(d, i, rank, force) {
   const tok = el._tok = (el._tok || 0) + 1; el._want = px; el.classList.add('ld');
   const stale = () => !d.v || el._tok !== tok;
   // 1) a quick low-resolution paint so a page is never empty while the sharp one is on its way
-  if (!el._cv && el._vis && px > LOWPX * 1.5) { // a blurry preview is only worth showing for a page the reader is already looking at
+  if (!el._cv && el._vis && !p.heavy && px > LOWPX * 1.5) { // a blurry preview is only worth showing for a page the reader is already looking at
     try { const lo = await Q.add(d.id + ':l' + i, rank * 10, () => paint(d, i, LOWPX)); if (stale() || el._cv) { blank(lo); } else { el.prepend(lo); el._cv = lo; el._low = true; Mem.add(el, d); } } catch {}
     if (stale()) return;
   }
