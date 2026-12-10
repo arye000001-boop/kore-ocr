@@ -508,3 +508,6 @@ body.imm.idle,body.imm.idle *{cursor:none!important}
 .details .row.sel,.lib-tree .node.cur{background:var(--sel);color:var(--onSurface);box-shadow:inset 3px 0 0 var(--primary)}
 .details .row:hover:not(.sel),.lib-tree .node:hover:not(.cur){background:color-mix(in srgb,var(--primary) 6%,transparent)}
 .tile.sel{background:var(--sel);outline:1.5px solid color-mix(in srgb,var(--primary) 65%,transparent)}
+
+/* settings header: close button on the start side so it never sits under the window buttons */
+.drawer-head .icon-btn{order:-1}
