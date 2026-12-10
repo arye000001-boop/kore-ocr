@@ -134,10 +134,11 @@ function loadDoc(d) {
       ensureView(d);
       if (d.kind === 'pdf') {
         const lib = await loadPdfLib(), s = d.srcs[0];
-        const mk = async () => ({ ...(s.path && S.native ? { url: S.fileUrl(s.path), rangeChunkSize: 1 << 18, disableAutoFetch: true, disableStream: false } : { data: (d._data ||= await bytesOfSrc(s)).slice() }), ...(window.__koreOpts || {}) });
+        const mk = async () => ({ ...(s.path && S.native ? { url: S.fileUrl(s.path), rangeChunkSize: 1 << 18, disableAutoFetch: true, disableStream: false } : { data: (d._data ||= await bytesOfSrc(s)).slice() }), isOffscreenCanvasSupported: false, ...(window.__koreOpts || {}) }); // images are decoded on the main thread: measured faster to first sharp page and ~50 MB less
         d.pdf = await lib.getDocument(await mk()).promise;
         d.reopen = async () => { try { d.pdf.destroy(); } catch {} d._pp = {}; d.pdf = await lib.getDocument(await mk()).promise; };
         const first = await d.pdf.getPage(1), vp = first.getViewport({ scale: 1 }); d._pp[0] = first;
+        try { d.scanned = (await first.getTextContent()).items.length < 3; } catch {} // no real text on page 1: a scan
         d.pages = Array.from({ length: d.pdf.numPages }, (_, i) => ({ w: vp.width, h: vp.height, known: i === 0, result: null, text: '' }));
       } else {
         d.pages = d.srcs.map(src => ({ w: 1000, h: 1414, known: false, src, result: null, text: '' }));

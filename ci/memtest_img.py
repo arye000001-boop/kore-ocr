@@ -20,10 +20,7 @@ def make(n=60):
         pages.append(ImageChops.multiply(im, Image.blend(Image.new("RGB", im.size, (255, 255, 255)), noise, .18)))
     pages[0].save(PDF, save_all=True, append_images=pages[1:], resolution=300.0, quality=78)
 make(); print("pdf MB", os.path.getsize(PDF) // 1048576, flush=True)
-LEAN = {"dpr": 1.5, "maxArea": 9e6, "budget": 20e6, "pages": 4}
-VARIANTS = [("lean", LEAN, {}), ("lean+sw", dict(LEAN, sw=True), {}), ("lean+nooffscreen", LEAN, {"isOffscreenCanvasSupported": False}),
-            ("lean+sw+nooffscr", dict(LEAN, sw=True), {"isOffscreenCanvasSupported": False}), ("lean+sw+nofontface", dict(LEAN, sw=True), {"disableFontFace": True, "useSystemFonts": False}),
-            ("current", {}, {})]
+VARIANTS = [("new-defaults", {}, {}), ("old-defaults", {"scanDpr": 2, "maxArea": 18e6, "budget": 32e6}, {"isOffscreenCanvasSupported": True})]
 class C:
     def __init__(s, ws): s.ws, s.i = ws, 0
     def call(s, m, p=None):

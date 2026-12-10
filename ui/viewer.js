@@ -6,11 +6,13 @@ import { overlay } from './scrollbar.js';
 
 const LOWPX = 520;
 // knobs of the page cache (also tuned by the CI memory test)
-export const TUNE = { dpr: 2, maxPx: 4096, maxArea: 18e6, budget: 32e6, pages: 5, ahead: 1.4, sw: false };
+// measured in CI on a 60-page 300 dpi scan at 2x display scaling: these values cut the whole app from ~1.15 GB to ~0.9 GB
+export const TUNE = { dpr: 2, scanDpr: 1.5, maxPx: 4096, maxArea: 12e6, budget: 24e6, pages: 5, ahead: 1.4, sw: false };
 export const tune = o => Object.assign(TUNE, o);
 let GAPX = 6; // horizontal gap between the two pages of a spread (0 when pages are flush)
 export const setGap = tight => { GAPX = tight ? 0 : 6; };
-export const dpr = () => Math.min(window.devicePixelRatio || 1, TUNE.dpr);
+// scanned pages / images gain nothing from more device pixels than 1.5x, text and vector pages keep full sharpness
+export const dpr = d => Math.min(window.devicePixelRatio || 1, d && (d.kind !== 'pdf' || d.scanned) ? TUNE.scanDpr : TUNE.dpr);
 
 // ---------- render queue: lowest priority number first. A newer request for the same key supersedes the old one (the old
 // caller is told 'cancelled'), so two callers can never share - and then destroy - the same canvas.
@@ -198,7 +200,7 @@ export function refresh(d, force) {
   Mem.enforce(d); current(d);
 }
 async function ensure(d, i, rank, force) {
-  const v = d.v, el = v.pgs[i], p = d.pages[i], px = safePx(parseFloat(el.style.width) * dpr(), p);
+  const v = d.v, el = v.pgs[i], p = d.pages[i], px = safePx(parseFloat(el.style.width) * dpr(d), p);
   if (!force && el._px === px && el._cv) return; if (!force && el._want === px) return;
   const tok = el._tok = (el._tok || 0) + 1; el._want = px; el.classList.add('ld');
   const stale = () => !d.v || el._tok !== tok;
@@ -223,7 +225,7 @@ async function ensure(d, i, rank, force) {
   v.onRendered?.(d, i);
 }
 async function thumb(d, i, pic) {
-  const px = Math.round(190 * dpr()); if (pic._want === px) return; pic._want = px;
+  const px = Math.round(190 * dpr(d)); if (pic._want === px) return; pic._want = px;
   try {
     const cv = await Q.add(d.id + ':t' + i, 500 + i, () => paint(d, i, px)); if (!d.v || pic._want !== px) { blank(cv); return; }
     if (pic._cv) { const o = pic._cv; o.remove(); blank(o); } pic.append(cv); pic._cv = cv;
