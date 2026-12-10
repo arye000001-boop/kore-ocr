@@ -134,7 +134,7 @@ function loadDoc(d) {
       ensureView(d);
       if (d.kind === 'pdf') {
         const lib = await loadPdfLib(), s = d.srcs[0];
-        const mk = async () => s.path && S.native ? { url: S.fileUrl(s.path), rangeChunkSize: 1 << 18, disableAutoFetch: true, disableStream: false } : { data: (d._data ||= await bytesOfSrc(s)).slice() };
+        const mk = async () => ({ ...(s.path && S.native ? { url: S.fileUrl(s.path), rangeChunkSize: 1 << 18, disableAutoFetch: true, disableStream: false } : { data: (d._data ||= await bytesOfSrc(s)).slice() }), ...(window.__koreOpts || {}) });
         d.pdf = await lib.getDocument(await mk()).promise;
         d.reopen = async () => { try { d.pdf.destroy(); } catch {} d._pp = {}; d.pdf = await lib.getDocument(await mk()).promise; };
         const first = await d.pdf.getPage(1), vp = first.getViewport({ scale: 1 }); d._pp[0] = first;

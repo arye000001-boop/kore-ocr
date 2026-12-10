@@ -6,7 +6,7 @@ import { overlay } from './scrollbar.js';
 
 const LOWPX = 520;
 // knobs of the page cache (also tuned by the CI memory test)
-export const TUNE = { dpr: 2, maxPx: 4096, maxArea: 18e6, budget: 32e6, pages: 5, ahead: 1.4 };
+export const TUNE = { dpr: 2, maxPx: 4096, maxArea: 18e6, budget: 32e6, pages: 5, ahead: 1.4, sw: false };
 export const tune = o => Object.assign(TUNE, o);
 let GAPX = 6; // horizontal gap between the two pages of a spread (0 when pages are flush)
 export const setGap = tight => { GAPX = tight ? 0 : 6; };
@@ -98,7 +98,7 @@ export async function learn(d, i) {
 async function paint(d, i, px, ms = 120000) {
   await learn(d, i);
   const p = d.pages[i], h = Math.max(1, Math.round(px * p.h / p.w)), cv = document.createElement('canvas'); cv.width = px; cv.height = h;
-  const g = cv.getContext('2d', { alpha: false }); g.fillStyle = '#fff'; g.fillRect(0, 0, px, h);
+  const g = cv.getContext('2d', TUNE.sw ? { alpha: false, willReadFrequently: true } : { alpha: false }); // sw: plain memory instead of a GPU-backed surface g.fillStyle = '#fff'; g.fillRect(0, 0, px, h);
   try {
     if (d.kind === 'pdf') {
       const pp = await pdfPage(d, i), task = pp.render({ canvasContext: g, viewport: pp.getViewport({ scale: px / p.w }), intent: 'display' });
