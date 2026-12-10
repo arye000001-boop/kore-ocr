@@ -197,7 +197,7 @@ async function select(i) {
   const o = doc(); if (o?.v) { savePos(o); o.text = $('#text').value; V.activate(o, false); if (cur !== i) V.trimInactive(o); }
   cur = i; const d = doc(); renderTabs();
   if (!d) { showKind('lib'); return; }
-  if (d.kind === 'lib') { if (document.body.classList.contains('imm')) setImm(false); showKind('lib'); docs.forEach(x => V.releaseAll(x)); lib?.show(); syncUI(); schedSave(); return; }
+  if (d.kind === 'lib') { showKind('lib'); docs.forEach(x => V.releaseAll(x)); lib?.show(); syncUI(); schedSave(); return; }
   showKind('doc'); ensureView(d); $('#text').value = d.text || ''; renderConf();
   if (d.loaded) { V.activate(d, true); afterSwitch(); } else { syncUI(); await loadDoc(d); if (doc() === d && !d.loaded) syncUI(); }
   schedSave();
@@ -497,7 +497,6 @@ const toggleFs = async () => { let f = isFs(); try { if (T?.window) f = await T.
 async function setImm(on) {
   const b = document.body;
   if (on) {
-    const d = doc(); if (!d || d.kind === 'lib') return toast('המצב הזה זמין כשמסמך פתוח');
     document.querySelectorAll('.ctxmenu').forEach(m => { m.hidden = true; });
     b.classList.add('imm'); b.classList.remove('bar-show'); idleKick();
     if (!isFs()) await setFs(true); else { syncFsUi(); relayoutSoon(); }
@@ -509,7 +508,7 @@ addEventListener('mousemove', e => {
   const b = document.body; if (!isImm()) return; idleKick();
   const bar = $('#vbar'), menuOpen = !!document.querySelector('.ctxmenu:not([hidden])');
   if (e.clientY <= 6) b.classList.add('bar-show');
-  else if (b.classList.contains('bar-show') && !menuOpen && e.clientY > 12 + bar.offsetHeight + 28 && !bar.contains(document.activeElement)) b.classList.remove('bar-show');
+  else if (b.classList.contains('bar-show') && !menuOpen) { const inlib = b.classList.contains('inlib'), el = inlib ? $('#titlebar') : bar; if (e.clientY > (inlib ? 0 : 12) + el.offsetHeight + 28 && !el.contains(document.activeElement)) b.classList.remove('bar-show'); }
 });
 function popMenu(menu, anchor, items) {
   document.querySelectorAll('.ctxmenu').forEach(m => { if (m !== menu) m.hidden = true; });
@@ -650,6 +649,7 @@ addEventListener('keydown', e => {
   else if (code === 'KeyF') { e.preventDefault(); if (inOcr) openSearch(); else $('#lq')?.focus(); }
   else if (code === 'KeyO') { e.preventDefault(); pickOpen(); }
   else if (code === 'KeyW') { e.preventDefault(); if (e.shiftKey) { while (docs.length) closeTab(docs.length - 1); } else if (cur >= 0) closeTab(cur); }
+  else if (code === 'KeyU' && e.shiftKey) { e.preventDefault(); openDrawer(!drawerOpen); }
   else if (code === 'KeyN' && e.shiftKey) { e.preventDefault(); openLibraryTab(); }
   else if (code === 'KeyT' && e.shiftKey) { e.preventDefault(); reopenTab(); }
   else if (code === 'KeyT') { e.preventDefault(); openLibraryTab(); }
@@ -688,6 +688,7 @@ function reveal() { if (revealed) return; revealed = true; requestAnimationFrame
   posMap = (await S.storeGet('pos')) || {};
   applyTheme(); applyPageTheme(); V.setGap(cfg.tight); $('#views').classList.toggle('tight', !!cfg.tight); if (cfg.tw) $('#textCard').style.setProperty('--tw', cfg.tw + 'px');
   S.appReady(); setTimeout(reveal, 3000);
+  try { if (T?.window && await T.window.getCurrentWindow().isFullscreen()) { document.body.classList.add('fs'); syncFsUi(); } } catch {}
   fillFonts(); fillSelects(); syncEngineUi(); setView('edit'); $('#empty').hidden = true; syncUI(); showSideTab(cfg.sideTab);
   S.listFonts().then(l => { sysFonts = l; fillFonts(); });
   const args = await S.launchArgs(), detecting = detect();

@@ -23,9 +23,19 @@ const Q = {
   async pump() {
     if (this.busy) return; this.busy = true;
     while (this.list.length) { this.list.sort((a, b) => a.pri - b.pri); const t = this.list.shift(); try { t.res(await t.fn()); } catch (e) { t.rej(e); } }
-    this.busy = false;
+    this.busy = false; scheduleSweep();
   },
 };
+// When nothing has been drawn for a few seconds, give back what pdf.js keeps for reuse (fonts, glyph and image caches, page objects).
+// They are rebuilt on demand, so the only cost is a slightly slower first draw after a long pause.
+const MOUNTED = new Set(); let sweepT = 0;
+function scheduleSweep() {
+  clearTimeout(sweepT);
+  sweepT = setTimeout(() => {
+    if (Q.busy || Q.list.length) return;
+    for (const d of MOUNTED) { if (d.kind !== 'pdf' || !d.pdf) continue; for (const k of Object.keys(d._pp || {})) { try { d._pp[k].cleanup(); } catch {} delete d._pp[k]; } try { d.pdf.cleanup(); } catch {} }
+  }, 4000);
+}
 export const enqueue = (key, pri, fn) => Q.add(key, pri, fn);
 const withTimeout = (p, ms, onTimeout) => { let t; return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => { try { onTimeout?.(); } catch {} rej(new Error('timeout')); }, ms); })]).finally(() => clearTimeout(t)); };
 const blank = cv => { try { cv.width = 0; cv.height = 0; } catch {} };
@@ -99,7 +109,7 @@ export const paintForOcr = (d, i, px) => enqueue(d.id + ':ocr:' + i + ':' + Math
 // ---------- per-document DOM
 export function mount(d, views, side, icon) {
   const el = document.createElement('div'); el.className = 'dv off'; el.innerHTML = '<div class="scroller noscroll" tabindex="0" aria-label="עמודי המסמך. גללו, או עברו עמוד בחצים"><div class="pages"></div></div>';
-  views.append(el);
+  views.append(el); MOUNTED.add(d);
   const sd = document.createElement('div'); sd.className = 'sd off';
   sd.innerHTML = '<div class="pane thumbs noscroll" role="list" tabindex="-1"></div><div class="pane outline noscroll" hidden></div><div class="pane search noscroll" hidden></div>';
   side.append(sd);
@@ -111,13 +121,13 @@ export function mount(d, views, side, icon) {
   return d.v;
 }
 export function unmount(d) {
-  if (!d.v) return; d.v.alive = false; Q.dropDoc(d.id);
+  if (!d.v) return; MOUNTED.delete(d); d.v.alive = false; Q.dropDoc(d.id);
   d.v.pgs.forEach(free); d.v.ths.forEach(t => { t._want = 0; }); d.v.el.remove(); d.v.sd.remove(); dropBitmaps(d);
   try { d.pdf?.destroy(); } catch {} d.pdf = null; d._pp = {}; d.v = null;
 }
 /** A tab that is no longer shown keeps only the pages around its reading position (instant return), everything else is released. */
 export function trimInactive(d) {
-  const v = d?.v; if (!v) return; const a = v.anchor ? v.anchor.i : d.page;
+  const v = d?.v; if (!v) return; scheduleSweep(); const a = v.anchor ? v.anchor.i : d.page;
   v.pgs.forEach((el, i) => { if (Math.abs(i - a) > 1 && (el._cv || el._want)) { Q.drop(d.id + ':' + i); Q.drop(d.id + ':l' + i); free(el); } });
   v.ths.forEach((t, i) => { Q.drop(d.id + ':t' + i); t._want = 0; if (t._cv) { const c = t._cv; t._cv = null; c.remove(); blank(c); } });
 }

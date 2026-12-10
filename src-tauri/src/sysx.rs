@@ -91,18 +91,18 @@ pub async fn list_fonts() -> Vec<String> {
 
 // ---------- window size / position / maximised state
 #[derive(Default, Clone)]
-pub struct Win { pub x: i32, pub y: i32, pub w: u32, pub h: u32, pub max: bool, pub set: bool }
+pub struct Win { pub x: i32, pub y: i32, pub w: u32, pub h: u32, pub max: bool, pub fs: bool, pub set: bool }
 /// false while the window is being restored and shown: move / resize events in that phase must not overwrite the saved state
 pub static LIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-pub static WIN: Mutex<Win> = Mutex::new(Win { x: 0, y: 0, w: 0, h: 0, max: false, set: false });
+pub static WIN: Mutex<Win> = Mutex::new(Win { x: 0, y: 0, w: 0, h: 0, max: false, fs: false, set: false });
 fn win_file() -> Option<PathBuf> { Some(data_dir()?.join("store").join("window.json")) }
 pub fn win_load() -> Option<Win> {
     let v: Value = serde_json::from_str(&std::fs::read_to_string(win_file()?).ok()?).ok()?;
-    Some(Win { x: v["x"].as_i64()? as i32, y: v["y"].as_i64()? as i32, w: v["w"].as_u64()? as u32, h: v["h"].as_u64()? as u32, max: v["max"].as_bool().unwrap_or(false), set: true })
+    Some(Win { x: v["x"].as_i64()? as i32, y: v["y"].as_i64()? as i32, w: v["w"].as_u64()? as u32, h: v["h"].as_u64()? as u32, max: v["max"].as_bool().unwrap_or(false), fs: v["fs"].as_bool().unwrap_or(false), set: true })
 }
 pub fn win_save() {
     let w = WIN.lock().unwrap().clone(); if !w.set || w.w < 300 || w.h < 200 { return; }
-    if let Some(f) = win_file() { if let Some(d) = f.parent() { let _ = std::fs::create_dir_all(d); } let _ = std::fs::write(f, json!({"x": w.x, "y": w.y, "w": w.w, "h": w.h, "max": w.max}).to_string()); }
+    if let Some(f) = win_file() { if let Some(d) = f.parent() { let _ = std::fs::create_dir_all(d); } let _ = std::fs::write(f, json!({"x": w.x, "y": w.y, "w": w.w, "h": w.h, "max": w.max, "fs": w.fs}).to_string()); }
 }
 
 pub fn win_save_throttled() {

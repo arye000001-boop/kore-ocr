@@ -244,6 +244,23 @@ fn show_main(win: &tauri::WebviewWindow) {
     // only from now on do move / resize events describe what the user did, and not our own restoring
     std::thread::spawn(|| { std::thread::sleep(std::time::Duration::from_millis(700)); sysx::LIVE.store(true, Ordering::SeqCst); });
 }
+/// Remembers how the window looks right now: normal size and place, maximised, or full screen (the normal size is kept while
+/// maximised / full screen, so leaving those states later returns to it).
+fn snapshot(window: &tauri::Window) {
+    let fs = window.is_fullscreen().unwrap_or(false);
+    let max = window.is_maximized().unwrap_or(false);
+    if window.is_minimized().unwrap_or(false) { return; }
+    let mut w = sysx::WIN.lock().unwrap();
+    w.fs = fs;
+    if fs { return; }
+    w.max = max;
+    if !max {
+        if let (Ok(p), Ok(s)) = (window.outer_position(), window.inner_size()) {
+            // a minimised window reports (-32000, -32000) and an empty size: never store that
+            if p.x > -30000 && p.y > -30000 && s.width >= 300 && s.height >= 200 { w.x = p.x; w.y = p.y; w.w = s.width; w.h = s.height; w.set = true; }
+        }
+    }
+}
 #[tauri::command]
 fn app_ready(window: tauri::WebviewWindow) { show_main(&window); }
 
@@ -295,21 +312,11 @@ fn main() {
             match event {
                 E::Moved(_) | E::Resized(_) => {
                     if !sysx::LIVE.load(Ordering::SeqCst) { return; }
-                    let max = window.is_maximized().unwrap_or(false);
-                    let min = window.is_minimized().unwrap_or(false);
-                    if !min && !window.is_fullscreen().unwrap_or(false) {
-                        let mut w = sysx::WIN.lock().unwrap();
-                        w.max = max;
-                        if !max {
-                            if let (Ok(p), Ok(s)) = (window.outer_position(), window.inner_size()) {
-                                // a minimised window reports (-32000, -32000) and an empty size: never store that
-                                if p.x > -30000 && p.y > -30000 && s.width >= 300 && s.height >= 200 { w.x = p.x; w.y = p.y; w.w = s.width; w.h = s.height; w.set = true; }
-                            }
-                        }
-                    }
+                    snapshot(window);
                     sysx::win_save_throttled();
                 }
-                E::CloseRequested { .. } | E::Destroyed => sysx::win_save(),
+                E::CloseRequested { .. } => { if sysx::LIVE.load(Ordering::SeqCst) { snapshot(window); } sysx::win_save(); }
+                E::Destroyed => sysx::win_save(),
                 _ => {}
             }
         })
@@ -336,6 +343,7 @@ fn main() {
                 let on_screen = win.available_monitors().map(|ms| ms.iter().any(|m| { let (p, s) = (m.position(), m.size()); st.x + 120 < p.x + s.width as i32 && st.x + st.w as i32 - 120 > p.x && st.y >= p.y - 20 && st.y + 60 < p.y + s.height as i32 })).unwrap_or(true);
                 if on_screen { let _ = win.set_position(tauri::PhysicalPosition::new(st.x, st.y)); let _ = win.set_size(tauri::PhysicalSize::new(st.w, st.h)); *sysx::WIN.lock().unwrap() = st.clone(); }
                 if st.max { let _ = win.maximize(); }
+                if st.fs { let _ = win.set_fullscreen(true); }
             }
             // shown by app_ready (the page tells us when it is themed); this is only the safety net
             let w2 = win.clone();
