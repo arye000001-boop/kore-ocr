@@ -1,0 +1,7 @@
+default            first_page= 0.49s  jump_latency_avg=   90ms max=  109ms  RSS=679MB  [-]
+disable-gpu        first_page= 0.61s  jump_latency_avg=   95ms max=  123ms  RSS=710MB  [--disable-gpu]
+gpu-in-process     first_page= 0.64s  jump_latency_avg=   95ms max=  113ms  RSS=623MB  [--in-process-gpu]
+low-end-device     first_page= 0.59s  jump_latency_avg=  132ms max=  151ms  RSS=627MB  [--enable-low-end-device-mode]
+v8-lite            first_page= 0.90s  jump_latency_avg=  768ms max=  834ms  RSS=604MB  [--js-flags=--lite-mode]
+gpu-off+low-end    first_page= 0.63s  jump_latency_avg=  136ms max=  155ms  RSS=674MB  [--disable-gpu --enable-low-end-device-mode]
+single-renderer    first_page= 0.65s  jump_latency_avg=   95ms max=  113ms  RSS=728MB  [--renderer-process-limit=1 --disable-site-isolation-trials]

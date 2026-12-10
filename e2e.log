@@ -1,0 +1,69 @@
+[start] tauri: True | pages: 3 canvases: 2 | OCR panel hidden by default: True | rss: 526MB total (msedgewebview2=372, kore-ocr=154)
+[sharpness] canvas vs css width: {"canvasW":766,"cssW":766,"dpr":1}
+[arrows] start 1 left-> 2 right-> 1
+[ocr-heb] seconds: 2.0 | engine/conf: oneocr/98 | panel opened by run: True | text: בראשית ברא אלהים את השמים ואת הארץ / והארץ היתה תהו ובהו וחשך על פני תהום / ורוח אלה | rss: 642MB total (msedgewebview2=486, kore-ocr=156)
+[rss after trim] 638MB total (msedgewebview2=486, kore-ocr=151)
+[region] lines before/after: 5 8
+[searchable-pdf] {"pages":3,"words":105,"size":225006,"text":"בראשית ברא אלהים את השמים ואת הארץ\nוהארץ היתה תהו ובהו וחשך על פני תהום\nורוח אלהים מרחפת על פני המים\nויאמר אלהים יהי אור ויהי אור\n1\nבראשית ברא אלהים את השמים וא"}
+[rashi:002_p3.png:rashi] CER=0.2% chars=1194/1193 sec=1.6
+[rashi:002_p3.png:mixed] CER=0.2% chars=1193/1193 sec=2.1
+[rashi:002_p3.png:heb] CER=10.1% chars=1212/1193 sec=1.1
+[rashi:003_p1.png:rashi] CER=1.7% chars=3017/3022 sec=1.6
+[rashi:003_p1.png:mixed] CER=3.0% chars=3017/3022 sec=2.6
+[rashi:003_p1.png:heb] CER=15.9% chars=3013/3022 sec=1.1
+[rashi:004_p1.png:rashi] CER=0.6% chars=2413/2415 sec=1.6
+[rashi:004_p1.png:mixed] CER=2.3% chars=2409/2415 sec=2.6
+[rashi:004_p1.png:heb] CER=15.5% chars=2395/2415 sec=1.0
+[big-pdf] opened=True first page after 1.0s | pages: 240 | size MB: 71 | rss before: 722MB total (msedgewebview2=575, kore-ocr=147) | after open: 892MB total (msedgewebview2=743, kore-ocr=148)
+[big-pdf stress: 40 random jumps] visible/rendered: {"vis":2,"ok":2,"canvases":10} | rss: 875MB total (msedgewebview2=733, kore-ocr=142)
+[big-pdf jump to 101] page: 101 {"vis":2,"ok":2,"canvases":9}
+[tab switching] canvases kept (no reload): 3 of 4 | rss: 815MB total (msedgewebview2=672, kore-ocr=142)
+[links] clickable link areas on page 1: 2
+[link click] page now: 6 (expected 6) | back button shown: True
+[back jump] page: 1 (expected 1)
+[outline] items: 8
+[outline click item 4] page: 4 (expected 4)
+[search] hits: 1 | info: 1 תוצאות
+[search click] page: 4 | highlights: 1
+[spread] cover-alone layout: {"sp2":"pages sp2 cv","sameRow":true,"coverAlone":true,"rightFirst":true}
+[fullscreen] on: True ui class: True | off again: False
+[fonts] Hebrew system fonts found without any prompt: 8 ['Arial', 'Calibri', 'Courier New', 'Lucida Sans Unicode', 'Microsoft Sans Serif', 'Segoe UI', 'Tahoma', 'Times New Roman']
+[compact] text vertical centring offsets (px, should be ~0): .tab .n:-0.5 #zLab:-0.3 #runAll .at:-0.3 .act.primary:0 #ovToggle:0 .seg button:-0.3
+[black pages after 40 forced refreshes + jumps + zooms] {"black":0,"zero":0,"total":4}
+[position across 8 tab switches + panel toggles] page before/after: 150 150 | anchor: {"i":148,"f":1} -> {"i":148,"f":1} | canvases kept: 0 / 3
+[fit width edge to edge] {"scroller":766,"page":766,"scrollbarWidth":"none","overlayBar":true,"nativeBarPx":0}
+[toolbar width=1300 ocr_panel=False] height: 50 | overflow: False | in more menu: 0
+[toolbar width=1300 ocr_panel=True] height: 50 | overflow: False | in more menu: 0
+[toolbar width=1000 ocr_panel=False] height: 50 | overflow: False | in more menu: 0
+[toolbar width=1000 ocr_panel=True] height: 50 | overflow: False | in more menu: 0
+[toolbar width=820 ocr_panel=False] height: 50 | overflow: False | in more menu: 4
+[toolbar width=820 ocr_panel=True] height: 50 | overflow: False | in more menu: 0
+[links.pdf] link areas on page 1: 0 |  | toast: הושלם: 1 עמ׳ ב-0.8 שנ׳
+[links.pdf] outline items: 8 | click 3rd -> page 3 (expected 3)
+[links2.pdf] link areas on page 1: 4 | link0->page 6; link1->page 1; link2->page 7; link3->page 3 | toast: הושלם: 1 עמ׳ ב-0.8 שנ׳
+[links2.pdf] outline items: 8 | click 3rd -> page 3 (expected 3)
+[clean UI] 'זוהה' badges present: 0 | thumbs with check: 6
+[library tab] active kind: lib | reader hidden: True | canvases left while in library: 0 | rail removed: True | rss: 772MB total (msedgewebview2=627, kore-ocr=144)
+[library: first rows while the search streams] unchanged: True | rows: 8 | status: חיפוש: 8 תוצאות · סורק…
+[library after long search] rss: 756MB total (msedgewebview2=612, kore-ocr=143) | rows in DOM: 8
+[library] status: 0 תיקיות · 7 קבצים | rows: 7
+[library list: click] row rect before/after: [15, 265, 894, 34] [15, 265, 894, 34] | moved: False | position: static | selected: 1
+[library grid: click] tile rect before/after: [616, 177, 139, 190] [616, 177, 139, 190] | moved: False | position: static
+[library sort by creation date] header: תאריך יצירה ▲
+[library double click] tabs before/after: 8 7 | active before/after: lib -> img:004_p1.png | the library tab was replaced (no lib tab left): True
+[+ button] tabs 7 -> 8 | active: lib | library visible: True | tab title: ספרייה
+[open from the new tab] tabs: 7 | the new tab now holds: pdf:sample.pdf
+[fit button] fit: width -> page -> width | zoom at 'page': 0.45282118928909465 | tooltip after first click: התאמה לרוחב (Ctrl+9) | old buttons gone: True
+[settings width] before/after drag: 480 735 | saved in settings: 735
+[position memory] closed tab at page 6, reopened file -> page: 6
+[window] set to: {"w":1116,"h":709,"x":40,"y":30}
+[session-file] exists: True | tabs: 7 | res files: 4 | pos file: True
+[js-errors] []
+[window.json after graceful close] {"fs":false,"h":700,"max":false,"w":1100,"x":40,"y":30}
+[restore] tabs: 7 | active: links.pdf page: 5 | canvases: 3 | rss: 511MB total (msedgewebview2=378, kore-ocr=132)
+[restored window] {"w":1116,"h":709,"x":40,"y":30}
+[restored library settings] scope: here | query:  | path: D:\a\kore-ocr\kore-ocr\dist\KoreOCR\samples
+[restore-first-tab] sample.pdf | results: 3 | canvases: 2
+[blank-canvas-recovery] still blank after focus: 0
+[path:עברית בדיקה] oneocr how: ascii copy | available: True | err: 
+[path:café test] oneocr how: path (ansi) | available: True | err: 
