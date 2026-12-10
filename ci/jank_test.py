@@ -40,8 +40,8 @@ def rss(pid):
     return t // 1048576
 MEASURE = """(async(idx)=>{const V=__kore.V,d=__kore.getDoc();window.__g=[];let last=performance.now(),run=true;(function f(){const n=performance.now();window.__g.push(n-last);last=n;if(run)requestAnimationFrame(f)})();
 V.releaseAll(d);d.pages[idx].heavy=false;V.goTo(d,idx);const t=performance.now();V.refresh(d,true);
-while(performance.now()-t<90000){const el=d.v.pgs[idx];if(el._cv&&!el._low)break;await new Promise(r=>setTimeout(r,40))}
-const dt=performance.now()-t;run=false;await new Promise(r=>setTimeout(r,100));return {sharp_ms:Math.round(dt),max_frame_gap_ms:Math.round(Math.max(...__g)),frames_over_100ms:__g.filter(x=>x>100).length}})(%d)"""
+while(performance.now()-t<25000){const el=d.v.pgs[idx];if(el._cv&&!el._low)break;await new Promise(r=>setTimeout(r,40))}
+const el0=d.v.pgs[idx];const dt=performance.now()-t;run=false;await new Promise(r=>setTimeout(r,100));return {state:[d.loaded,!!d.v,d.pages.length,el0.className,!!el0._cv,el0._low,el0._fail,el0.offsetHeight,d.v.sc.clientHeight,d.v.el.className],sharp_ms:Math.round(dt),max_frame_gap_ms:Math.round(Math.max(...__g)),frames_over_100ms:__g.filter(x=>x>100).length}})(%d)"""
 lines = []
 for name, popts in [("default (worker decode)", {}), ("main-thread decode", {"isOffscreenCanvasSupported": False})]:
     env = dict(os.environ, KORE_DEBUG_PORT=str(PORT)); shutil.rmtree(os.path.join(ROOT, "data"), ignore_errors=True)
@@ -56,7 +56,10 @@ for name, popts in [("default (worker decode)", {}), ("main-thread decode", {"is
     t1 = time.time()
     while time.time() - t1 < 120 and not c.ev("(()=>{const d=__kore.getDoc();return !!(d&&d.loaded&&document.querySelectorAll('.dv:not(.off) .pg>canvas').length)})()"): time.sleep(.2)
     c.ev(f"(async()=>{{window.__koreOpts={json.dumps(popts)};await __kore.getDoc().reopen()}})()"); time.sleep(2)
-    res = {}
+    res = {}; print('loaded?', c.ev("(()=>{const d=__kore.getDoc();return JSON.stringify([d&&d.loaded,d&&d.kind,d&&d.pages&&d.pages.length,document.title])})()"), flush=True)
+    try:
+        import base64; open(f'{OUT}/jank-{name[:4]}.png','wb').write(base64.b64decode(c.call('Page.captureScreenshot',{'format':'png'})['data']))
+    except Exception as e: print('shot failed', e)
     for idx in (0, 1, 3):
         res[f"page{idx + 1}"] = c.ev(MEASURE % idx); time.sleep(1)
     lines.append(f"{name:24s} {json.dumps(res)} RSS={rss(p.pid)}MB"); print(lines[-1], flush=True)
