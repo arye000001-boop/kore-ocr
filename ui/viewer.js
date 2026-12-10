@@ -4,10 +4,13 @@
 import * as S from './sys.js';
 import { overlay } from './scrollbar.js';
 
-const MAXPX = 4096, MAXAREA = 18e6, BUDGET = 32e6, LOWPX = 520;
+const LOWPX = 520;
+// knobs of the page cache (also tuned by the CI memory test)
+export const TUNE = { dpr: 2, maxPx: 4096, maxArea: 18e6, budget: 32e6, pages: 5, ahead: 1.4 };
+export const tune = o => Object.assign(TUNE, o);
 let GAPX = 6; // horizontal gap between the two pages of a spread (0 when pages are flush)
 export const setGap = tight => { GAPX = tight ? 0 : 6; };
-export const dpr = () => Math.min(window.devicePixelRatio || 1, 2);
+export const dpr = () => Math.min(window.devicePixelRatio || 1, TUNE.dpr);
 
 // ---------- render queue: lowest priority number first. A newer request for the same key supersedes the old one (the old
 // caller is told 'cancelled'), so two callers can never share - and then destroy - the same canvas.
@@ -46,15 +49,15 @@ const Mem = {
   add(el, d) { el._d = d; this.items.add(el); }, del(el) { this.items.delete(el); },
   total() { let n = 0; for (const el of this.items) if (el._cv) n += el._cv.width * el._cv.height; return n; },
   enforce(active) {
-    let t = this.total(); if (t <= BUDGET) return;
+    let t = this.total(); if (t <= TUNE.budget) return;
     const dist = el => el._d === active ? (el._dist || 0) : 1e12 + (el._dist || 0);
-    for (const el of [...this.items].filter(e => e._cv).sort((a, b) => dist(b) - dist(a))) { if (t <= BUDGET * .75) break; if (el._d === active && (el._dist || 0) < 1200) continue; t -= el._cv.width * el._cv.height; free(el); }
+    for (const el of [...this.items].filter(e => e._cv).sort((a, b) => dist(b) - dist(a))) { if (t <= TUNE.budget * .75) break; if (el._d === active && (el._dist || 0) < 1200) continue; t -= el._cv.width * el._cv.height; free(el); }
   },
 };
 function free(el) { el._tok = (el._tok || 0) + 1; el._want = 0; el._px = 0; el._low = false; if (el._cv) { const c = el._cv; el._cv = null; c.remove(); blank(c); } Mem.del(el); }
 export function releaseAll(d) { if (!d?.v) return; Q.dropDoc(d.id); d.v.pgs.forEach(free); d.v.ths.forEach(t => { t._want = 0; if (t._cv) { const c = t._cv; t._cv = null; c.remove(); blank(c); } }); }
 
-const safePx = (w, p) => { let px = Math.min(Math.round(w), MAXPX); const h = px * p.h / p.w; if (px * h > MAXAREA) px = Math.floor(Math.sqrt(MAXAREA * p.w / p.h)); return Math.max(40, px); };
+const safePx = (w, p) => { let px = Math.min(Math.round(w), TUNE.maxPx); const h = px * p.h / p.w; if (px * h > TUNE.maxArea) px = Math.floor(Math.sqrt(TUNE.maxArea * p.w / p.h)); return Math.max(40, px); };
 
 // ---------- bitmap cache for image documents (decoded lazily, small LRU)
 const bmCache = new Map();
@@ -182,11 +185,14 @@ let raf = 0; const refreshSoon = d => { cancelAnimationFrame(raf); raf = request
 export function refresh(d, force) {
   const v = d?.v; if (!v || v.el.classList.contains('off') || !v.pgs.length) return;
   const sc = v.sc; if (!sc.clientHeight || !sc.clientWidth || !sc.offsetParent) { return; } // hidden (library tab, minimised): draw nothing
-  const top = sc.scrollTop, bot = top + sc.clientHeight, mid = (top + bot) / 2, M = 500, dp = dpr();
+  const top = sc.scrollTop, bot = top + sc.clientHeight, mid = (top + bot) / 2, H = sc.clientHeight;
+  if (top !== v._lt) { v._dir = v._lt == null || top >= v._lt ? 1 : -1; v._lt = top; }
+  // pages are prepared ahead of the reading direction, so a page is already sharp by the time it scrolls into view
+  const far = Math.max(700, H * TUNE.ahead), near = 300, lo = top - (v._dir === 1 ? near : far), hi = bot + (v._dir === 1 ? far : near);
   const vis = [];
-  v.pgs.forEach((el, i) => { const t = el.offsetTop, b = t + el.offsetHeight; el._dist = Math.abs((t + b) / 2 - mid); if (b > top - M && t < bot + M) vis.push(i); else if (el._cv || el._want) { Q.drop(d.id + ':' + i); free(el); } });
-  vis.sort((a, b) => v.pgs[a]._dist - v.pgs[b]._dist);
-  vis.forEach((i, k) => { if (k < 5) { ensure(d, i, k, force); if (d.kind === 'pdf' && !d.pages[i].linksDone) buildLinks(d, i); } else { Q.drop(d.id + ':' + i); free(v.pgs[i]); } });
+  v.pgs.forEach((el, i) => { const t = el.offsetTop, b = t + el.offsetHeight; el._dist = Math.abs((t + b) / 2 - mid); el._vis = b > top && t < bot; if (b > lo && t < hi) vis.push(i); else if (el._cv || el._want) { Q.drop(d.id + ':' + i); free(el); } });
+  vis.sort((a, b) => (v.pgs[a]._vis ? 0 : 1) - (v.pgs[b]._vis ? 0 : 1) || v.pgs[a]._dist - v.pgs[b]._dist);
+  vis.forEach((i, k) => { if (k < TUNE.pages || v.pgs[i]._vis) { ensure(d, i, k, force); if (d.kind === 'pdf' && !d.pages[i].linksDone) buildLinks(d, i); } else { Q.drop(d.id + ':' + i); free(v.pgs[i]); } });
   const th = v.thumbs, tt = th.scrollTop, tb = tt + th.clientHeight, thOn = !v.sd.classList.contains('off') && !th.hidden;
   v.ths.forEach((pic, i) => { const b = pic.parentElement, t = b.offsetTop, e = t + b.offsetHeight; if (thOn && e > tt - 400 && t < tb + 400) thumb(d, i, pic); else if (pic._cv) { const c = pic._cv; pic._cv = null; c.remove(); blank(c); pic._want = 0; } });
   Mem.enforce(d); current(d);
@@ -197,7 +203,7 @@ async function ensure(d, i, rank, force) {
   const tok = el._tok = (el._tok || 0) + 1; el._want = px; el.classList.add('ld');
   const stale = () => !d.v || el._tok !== tok;
   // 1) a quick low-resolution paint so a page is never empty while the sharp one is on its way
-  if (!el._cv && px > LOWPX * 1.5) {
+  if (!el._cv && el._vis && px > LOWPX * 1.5) { // a blurry preview is only worth showing for a page the reader is already looking at
     try { const lo = await Q.add(d.id + ':l' + i, rank * 10, () => paint(d, i, LOWPX)); if (stale() || el._cv) { blank(lo); } else { el.prepend(lo); el._cv = lo; el._low = true; Mem.add(el, d); } } catch {}
     if (stale()) return;
   }

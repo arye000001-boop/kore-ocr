@@ -489,18 +489,18 @@ body.imm.idle,body.imm.idle *{cursor:none!important}
 
 /* ===== 0.0.12b ===== */
 /* settings: full height of the window, still detached a little from the left edge; the window buttons stay above it */
-#drawer{top:0;bottom:0;border-radius:0;border-block:0}
+#drawer{top:12px;bottom:12px;border-radius:var(--rl)}
 #winctl{position:relative;z-index:25}
 .drawer-head{justify-content:flex-start;gap:var(--s3)}
 .drawer-head h1{flex:1}
 
-/* switches: one exact geometry for both states. Track 44x24 with a 2px frame leaves an inner box of 40x20:
-   off = 12px knob, 4px from the top and from the start edge; on = 14px knob, 3px from the top and from the end edge */
-.switch{width:44px;height:24px}
-.switch span{box-sizing:border-box;border:2px solid var(--outline);border-radius:7px;background:var(--surfaceContainerHighest);transition:background .15s,border-color .15s}
-.switch span::after{top:4px;inset-inline-start:4px;width:12px;height:12px;border-radius:3px;background:var(--outline);transition:inset-inline-start .15s,width .15s,height .15s,top .15s,background .15s}
+/* switches: ONE geometry for every switch and both states. Track 44x24 with a 2px frame (inner box 40x20);
+   the knob is always 14x14, centred vertically, 3px from the start edge when off and 3px from the end edge when on */
+.switch{position:relative;display:inline-block;flex:none;width:44px;height:24px;line-height:0}
+.switch span{position:absolute;inset:0;display:block;box-sizing:border-box;border:2px solid var(--outline);border-radius:7px;background:var(--surfaceContainerHighest);transition:background .15s,border-color .15s}
+.switch span::after{content:"";position:absolute;box-sizing:border-box;top:50%;margin-top:-7px;width:14px;height:14px;inset-inline-start:3px;border-radius:3px;background:var(--outline);transition:inset-inline-start .15s,background .15s}
 .switch input:checked+span{background:var(--primary);border-color:var(--primary)}
-.switch input:checked+span::after{top:3px;inset-inline-start:23px;width:14px;height:14px;background:var(--onPrimary)}
+.switch input:checked+span::after{top:50%;width:14px;height:14px;inset-inline-start:23px;background:var(--onPrimary)}
 
 /* library: a calm selection colour taken from the theme instead of the saturated container colour */
 :root{--sel:color-mix(in srgb,var(--primary) 13%,var(--panel))}
